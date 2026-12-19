@@ -9,7 +9,21 @@
   const norm = s => String(s || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
   const params = new URLSearchParams(location.search);
   let room = norm(params.get("salle")) || (() => { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } })();
-  let boot = null, gateDone = null;
+  let boot = null, gateDone = null, chefHash = "";
+
+  /* L'animateur principal se fait reconnaître par un code à lui, différent du code de la salle.
+   * Seule son empreinte (SHA-256 de « salle:code ») est rangée dans rooms/<salle>/meta/salle.adm.
+   * C'est une protection entre amis : elle se joue dans la page, pas dans les règles de la base. */
+  const CHEF_KEY = "qds-chef";
+  const hash = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(room + ":" + norm(s))))]
+    .map(b => b.toString(16).padStart(2, "0")).join("");
+  window.QDS_CHEF = false;
+  window.QDS_CHEF_LOGIN = async code => {
+    if (!chefHash || !norm(code) || await hash(code) !== chefHash) return false;
+    try { localStorage.setItem(CHEF_KEY, norm(code)); } catch {}
+    window.QDS_CHEF = true; return true;
+  };
+  window.QDS_CHEF_LOGOUT = () => { try { localStorage.removeItem(CHEF_KEY); } catch {} window.QDS_CHEF = false; };
 
   window.QDS_SITE = true;
   window.QDS_IMG = true;
@@ -42,6 +56,9 @@
         const snap = await F.fs.getDoc(F.fs.doc(F.db, `rooms/${code}/meta/salle`));
         if (!snap.exists()) { if (show) show("Code inconnu. Vérifie-le auprès de la personne qui t’a invité·e."); return false; }
         room = code; window.QDS_ROOM = code;
+        chefHash = (snap.data() || {}).adm || "";
+        let saved = ""; try { saved = localStorage.getItem(CHEF_KEY) || ""; } catch {}
+        window.QDS_CHEF = !!(saved && chefHash && await hash(saved) === chefHash);
         try { localStorage.setItem(KEY, code); } catch {}
         if (params.has("salle")) history.replaceState(null, "", location.pathname);
         return true;

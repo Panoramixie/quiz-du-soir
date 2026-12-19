@@ -265,6 +265,7 @@ function onErr(e){
 }
 const canW=()=>!!S.db&&!!S.me&&!S.ro;
 const isHost=()=>!!S.live&&!!S.me&&S.live.host===S.me;
+const isChef=()=>!!S.owner||!!window.QDS_CHEF;
 const playing=()=>!!S.live&&S.pl===S.live.sid;
 const hostView=()=>isHost()&&!playing();
 function setPl(v){S.pl=v;try{v?sessionStorage.setItem('qds-player',v):sessionStorage.removeItem('qds-player')}catch{}}
@@ -329,7 +330,8 @@ function heroCard(){
  if(L&&L.phase!=='end'){
   const n=players().length,st=L.phase==='lobby'?`Salle d’attente · ${pl2(n,'inscrit')}`:`Question ${L.i+1} sur ${L.qs.length}`;
   const btn=isHost()?`<button class="btn big" data-act="host-here">Reprendre l’animation</button><button class="btn ghost" data-act="play-here">Répondre depuis cet appareil</button>`:myAns()?`<button class="btn big" data-act="open-live">Revenir à la séance</button>`:canW()?`<button class="btn big" data-act="join">Rejoindre</button>`:`<button class="btn big ghost" data-act="open-live">Regarder</button>`;
-  return card(`<p class="live"><i></i>En direct</p><h3 class="ct">${esc(L.title)}</h3><p class="mute">${esc(st)} · animé par ${esc(nm(L.host))}</p><div class="btns">${btn}</div>`,'on');
+  const chefBtn=isChef()&&!isHost()&&canW()?`<button class="btn ghost" data-act="take">Reprendre la main</button>`:'';
+  return card(`<p class="live"><i></i>En direct</p><h3 class="ct">${esc(L.title)}</h3><p class="mute">${esc(st)} · animé par ${esc(nm(L.host))}</p><div class="btns">${btn}${chefBtn}</div>`,'on');
  }
  if(L){
   const r=results(L.np??L.qs.length).filter(x=>shown(x.u)).slice(0,3);
@@ -358,7 +360,8 @@ function histHtml(){
  return `<div class="shead"><h2>Dernières séances</h2></div>${h.length?`<ul class="hist">${h.map(x=>{const res=[...(x.res||[])].sort((a,b)=>(b.s||0)-(a.s||0)||(a.t||0)-(b.t||0)),w=res.find(r=>shown(r.u));
   return `<li><div class="hd"><b>${esc(x.title||'Séance')}</b><span class="mute sm">${esc(day(x.at||0))} · animée par ${esc(nm(x.host))}</span><span class="sm">${pl2(res.length,'participant')}${w?` · ${w===res[0]?'1<sup>er</sup>':'meilleure note visible :'} ${esc(nm(w.u))}, ${fmt(w.s)} / ${x.n}`:''}</span></div>${S.owner||window.QDS_SITE?`<button class="ico" data-act="del-hist" data-id="${esc(x.id)}" aria-label="Supprimer cette séance">${ic('trash')}</button>`:''}</li>`}).join('')}</ul>`:`<p class="empty">Aucune séance enregistrée pour l’instant.</p>`}`;
 }
-function siteBand(){const url=location.origin+location.pathname,code=window.QDS_ROOM||'';return `<section class="band"><div class="wrap"><h2>Inviter les collègues</h2><ol class="steps"><li>Envoie sur Discord le lien du site et le code de la salle : <b>${esc(url)}</b> · code <b>${esc(code)}</b></li><li>Chacun ouvre le lien, tape le code une seule fois, puis choisit son nom. Aucun compte n’est nécessaire.</li><li>Garde le code entre vous : sans lui, on ne voit ni les séries ni les images.</li></ol><div class="btns"><button class="btn ghost" data-act="copy-invite">Copier le message d’invitation</button><button class="link" data-act="leave-room">Changer de salle sur cet appareil</button></div></div></section>`}
+function siteBand(){const url=location.origin+location.pathname,code=window.QDS_ROOM||'';return `<section class="band"><div class="wrap"><h2>Inviter les collègues</h2><ol class="steps"><li>Envoie sur Discord le lien du site et le code de la salle : <b>${esc(url)}</b> · code <b>${esc(code)}</b></li><li>Chacun ouvre le lien, tape le code une seule fois, puis choisit son nom. Aucun compte n’est nécessaire.</li><li>Garde le code entre vous : sans lui, on ne voit ni les séries ni les images.</li></ol><div class="btns"><button class="btn ghost" data-act="copy-invite">Copier le message d’invitation</button><button class="link" data-act="leave-room">Changer de salle sur cet appareil</button></div>
+ <div class="hplay mt">${window.QDS_CHEF?`<p><b>Tu es l’animateur principal sur cet appareil.</b> Tu peux reprendre la main à tout moment pendant une séance.</p><button class="link" data-act="chef-logout">Oublier le code animateur sur cet appareil</button>`:`<p class="mute sm">Animateur principal : tape ton code animateur une fois sur chacun de tes appareils pour pouvoir reprendre la main quand tu veux.</p><button class="btn ghost" data-act="chef-login">J’ai le code animateur</button>`}</div></div></section>`}
 function renderHome(){
  main.innerHTML=`<section class="band hero"><svg class="ecg" viewBox="0 0 1200 160" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="${ECG}"/></svg>
  <div class="wrap hgrid"><div><h1>Quiz du soir</h1><p class="lede">Une personne anime, les autres répondent depuis leur téléphone. QRU et QRM notées comme à l’EDN.</p>
@@ -424,7 +427,7 @@ function endView(){
 function renderLive(){
  const L=S.live,h=hostView(),inQ=L.phase==='question'||L.phase==='reveal';
  const body=L.phase==='lobby'?lobby():L.phase==='end'?endView():h?hostQ():playQ();
- main.innerHTML=`<section class="band lhead"><div class="wrap lrow"><div><p class="kick">${esc(L.theme||'Séance en cours')}</p><h1 class="lt">${esc(L.title)}</h1></div><div class="lmeta">${inQ?`<span><b>${L.i+1}</b> / ${L.qs.length}</span>`:''}<span>${h?'Tu animes':isHost()?'Tu animes · ici tu réponds':'Animé par '+esc(nm(L.host))}</span>${isHost()&&!h&&L.phase!=='end'?`<button class="btn ghost" data-act="host-here">Animer ici</button>`:''}${isHost()&&L.phase!=='end'?`<button class="btn ghost" data-act="give">Donner la main</button>`:''}${!isHost()&&L.phase!=='end'&&canW()?`<button class="btn ghost" data-act="take">Prendre la main</button>`:''}<button class="btn ghost" data-act="home">Accueil</button></div></div>${L.phase==='question'&&L.dur?`<div class="tline"><i id="tbar"></i></div>`:''}</section><section class="band"><div class="wrap">${body}</div></section>`;
+ main.innerHTML=`<section class="band lhead"><div class="wrap lrow"><div><p class="kick">${esc(L.theme||'Séance en cours')}</p><h1 class="lt">${esc(L.title)}</h1></div><div class="lmeta">${inQ?`<span><b>${L.i+1}</b> / ${L.qs.length}</span>`:''}<span>${h?'Tu animes':isHost()?'Tu animes · ici tu réponds':'Animé par '+esc(nm(L.host))}</span>${isHost()&&!h&&L.phase!=='end'?`<button class="btn ghost" data-act="host-here">Animer ici</button>`:''}${isHost()&&L.phase!=='end'?`<button class="btn ghost" data-act="give">Donner la main</button>`:''}${!isHost()&&L.phase!=='end'&&canW()&&isChef()?`<button class="btn ghost" data-act="take">Reprendre la main</button>`:''}<button class="btn ghost" data-act="home">Accueil</button></div></div>${L.phase==='question'&&L.dur?`<div class="tline"><i id="tbar"></i></div>`:''}</section><section class="band"><div class="wrap">${body}</div></section>`;
  tick();
 }
 function tick(){
@@ -551,7 +554,8 @@ function ask(t,p,ok,fn){S.modalOk=()=>{closeModal();fn()};modal(`<h3>${esc(t)}</
 let tt=0;
 function toast(t,undo){toastEl.textContent='';const s=document.createElement('span');s.textContent=t;toastEl.append(s);if(undo){const b=document.createElement('button');b.className='link';b.textContent='Annuler';b.onclick=()=>{undo();toastEl.classList.remove('on')};toastEl.append(b)}toastEl.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove('on'),undo?6000:4000)}
 function launchDlg(id){
- const b=S.banks.find(x=>x.id===id);if(!b)return;const L=S.live;let pref={dur:60,mix:false};
+ const b=S.banks.find(x=>x.id===id);if(!b)return;const L=S.live;
+ if(L&&L.phase!=='end'&&!isChef()&&!isHost())return toast('Une séance est en cours : seul l’animateur principal peut la remplacer.');let pref={dur:60,mix:false};
  try{pref={...pref,...JSON.parse(localStorage.getItem('qds-launch')||'{}')}}catch{}
  const durs=[[0,'Sans chrono'],[20,'20 s'],[30,'30 s'],[45,'45 s'],[60,'1 min'],[90,'1 min 30'],[120,'2 min']];
  const others=S.banks.filter(x=>x.id!==id);
@@ -591,7 +595,10 @@ document.addEventListener('click',e=>{
   go:hostGo,reveal:hostReveal,next:hostNext,peek:()=>{S.peek=!S.peek;render()},
   end:()=>ask('Terminer la séance ?','Les résultats des questions déjà corrigées seront enregistrés.','Terminer',hostEnd),
   close:()=>ask(S.live?.phase==='end'?'Fermer la séance ?':'Annuler la séance ?',S.live?.phase==='end'?'Les résultats restent dans l’historique.':'Personne n’a encore répondu : rien ne sera enregistré.',S.live?.phase==='end'?'Fermer':'Annuler la séance',closeLive),
-  take:()=>ask('Prendre la main ?',`Tu deviens l’animateur·rice à la place de ${nm(S.live?.host)} : c’est toi qui lanceras les questions et la correction. Tout le monde en sera prévenu.`,'Prendre la main',()=>{if(!hasName())return nameDlg(()=>upd({host:S.me}));upd({host:S.me})}),
+  take:()=>{if(!isChef())return;const go=()=>{upd({host:S.me});S.view='live';render();scrollTo(0,0)};if(!hasName())return nameDlg(go);go()},
+  'chef-login':()=>{S.modalOk=async()=>{const v=$('#chef-in').value;if(!(await window.QDS_CHEF_LOGIN?.(v))){$('#chef-err').textContent='Ce n’est pas le code animateur de cette salle.';return}closeModal();render();toast('Tu es reconnu·e comme animateur principal sur cet appareil.')};
+   modal(`<h3>Code animateur</h3><p class="mute sm">Ce code te permet de reprendre la main à tout moment. Ne le partage pas sur Discord : il ne sert qu’à toi.</p><label>Code animateur<input id="chef-in" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX"></label><p class="warn" id="chef-err" role="alert"></p><div class="btns"><button class="btn" data-act="m-ok">Valider</button><button class="btn ghost" data-act="m-close">Annuler</button></div>`)},
+  'chef-logout':()=>ask('Oublier le code animateur ?','Sur cet appareil, tu ne pourras plus reprendre la main sans retaper le code.','Oublier',()=>{window.QDS_CHEF_LOGOUT?.();render()}),
   give:()=>{const L=S.live;if(!L||!isHost())return;const c=players().filter(a=>a.u!==S.me);
    if(!c.length)return toast('Personne d’autre n’a encore rejoint la séance.');
    modal(`<h3>Donner la main à…</h3><p class="mute sm">La personne choisie lance les questions et la correction à ta place. Tu continues de répondre si tu jouais déjà.</p><div class="btns" style="display:grid;gap:8px">${c.map(a=>`<button class="btn ghost" data-act="give-to" data-u="${esc(a.u)}" style="justify-content:flex-start">${av(a.u)} ${esc(nm(a.u))}</button>`).join('')}</div><div class="btns"><button class="btn ghost" data-act="m-close">Annuler</button></div>`)},
@@ -628,7 +635,7 @@ main.addEventListener('change',e=>{
  else if(f==='img'||f==='fimg'){const file=t.files?.[0];if(!file||!S.assets)return;toast('Envoi de l’image…');
   S.assets.upload(file).then(r=>{if(f==='img')q.img=r.id;else(q.fig=q.fig||[]).push({a:r.id,cap:''});dirty();renderEdit();toast('Image ajoutée')},err=>toast(err?.code==='unsupported_type'?String(err.message||'Type de fichier refusé.'):'Envoi impossible.'))}
 });
-addEventListener('keydown',e=>{if(e.key==='Escape'&&modalEl.firstChild)closeModal();if(e.key==='Enter'&&e.target.id==='nm-in'){e.preventDefault();S.modalOk?.()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&modalEl.firstChild)closeModal();if(e.key==='Enter'&&(e.target.id==='nm-in'||e.target.id==='chef-in')){e.preventDefault();S.modalOk?.()}});
 
 /* ---------- data ---------- */
 function refresh(){if(S.view!=='edit')render()}
