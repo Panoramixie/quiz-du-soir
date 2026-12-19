@@ -86,7 +86,7 @@
   }
   function explain(x) {
     const c = String(x && (x.code || x.message) || x);
-    if (/admin-restricted|operation-not-allowed/.test(c)) return "La connexion anonyme n’est pas activée dans Firebase (Authentication › Anonyme).";
+    if (/admin-restricted|operation-not-allowed|configuration-not-found/.test(c)) return "La connexion anonyme n’est pas activée dans Firebase (Authentication › Anonyme).";
     if (/permission-denied/.test(c)) return "La base refuse l’accès : les règles Firestore ne sont pas encore posées.";
     if (/config manquante/.test(c)) return "Le site n’est pas encore relié à Firebase (config.js).";
     return "Connexion impossible pour le moment (" + c + "). Réessaie.";
