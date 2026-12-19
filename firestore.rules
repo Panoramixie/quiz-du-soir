@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Tout le quiz vit sous rooms/<code de la salle>/ : il faut connaître le code pour lire
+    // ou écrire. Aucune règle n'autorise à lister « rooms » : on ne peut pas deviner un code.
+    match /rooms/{room}/{coll}/{doc} {
+      allow read, write: if request.auth != null && room.size() >= 8;
+    }
+  }
+}
