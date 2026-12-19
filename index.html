@@ -173,6 +173,7 @@ button.opt{cursor:pointer}button.opt:disabled{cursor:default}
 .res{font:800 clamp(24px,4vw,34px)/1.1 "Schibsted Grotesk",system-ui,sans-serif}
 .good{color:var(--ok)}.mid{color:var(--mid)}.bad{color:var(--acc)}
 .lob{max-width:780px;display:grid;gap:14px;justify-items:start}
+.hplay{display:grid;gap:6px;justify-items:start;padding:14px 16px;border-radius:14px;background:var(--soft);width:100%}
 .bign{font:800 clamp(52px,9vw,80px)/1 "Schibsted Grotesk",system-ui,sans-serif;color:var(--sel)}
 .bign span{font:700 20px/1.2 "Atkinson Hyperlegible",system-ui,sans-serif;color:var(--ink)}
 .podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;max-width:620px;margin:18px 0 28px}
@@ -243,7 +244,7 @@ Correction: Explication courte de chaque proposition fausse.
 Mets une étoile * à la fin de chaque bonne réponse. Laisse une ligne vide entre deux questions.`;
 
 const S={db:null,user:null,assets:null,me:null,ro:false,owner:false,ready:false,slow:false,err:'',
- banks:[],live:null,ans:[],hist:[],names:{},ps:{},pend:new Set(),
+ banks:[],live:null,ans:[],hist:[],names:{},ps:{},hide:{},pend:new Set(),
  view:'home',draft:null,dirty:false,loaded:{b:0,l:0,h:0,a:0},
  loc:{key:'',base:0,picks:[],dirty:false,locked:false},range:'all',auto:{},peek:false,modalOk:null};
 
@@ -276,11 +277,14 @@ const myAns=()=>S.live&&S.me?S.ans.find(a=>a.id===seg(S.me)&&a.sid===S.live.sid)
 let nt=0;
 function nm(u){if(!u)return 'Quelqu’un';if(S.ps[u])return S.ps[u];const n=S.names[u];if(n===undefined)need(u);return n||'Participant·e'}
 const hasName=()=>!!(S.ps[S.me]||S.names[S.me]);
+const shown=u=>u===S.me||!S.hide[u];
+const savePseudo=(n,hide)=>{S.ps[S.me]=n;S.hide[S.me]=hide;render();return write('pseudos/'+seg(S.me),r=>r.set({u:S.me,n,hide}))};
 function nameDlg(then){
  S.modalOk=async()=>{const v=$('#nm-in').value.replace(/\s+/g,' ').trim().slice(0,30);if(!v){$('#nm-err').textContent='Écris un nom, même court.';return}
-  closeModal();S.ps[S.me]=v;render();await write('pseudos/'+seg(S.me),r=>r.set({u:S.me,n:v}));then?.()};
- modal(`<h3>Ton nom dans le quiz</h3><p class="mute sm">C’est ce nom que les autres verront dans la salle d’attente, sur le podium et au classement. Tu peux le changer quand tu veux.</p><label>Nom ou pseudo<input id="nm-in" maxlength="30" autocomplete="nickname" value="${esc(S.ps[S.me]||S.names[S.me]||'')}" placeholder="Ex. Vincent, Doc Krebs…"></label><p class="warn" id="nm-err" role="alert"></p><div class="btns"><button class="btn" data-act="m-ok">Enregistrer</button><button class="btn ghost" data-act="m-close">Annuler</button></div>`);
+  const hide=!$('#nm-show').checked;closeModal();await savePseudo(v,hide);then?.()};
+ modal(`<h3>Ton nom dans le quiz</h3><p class="mute sm">C’est ce nom que les autres verront dans la salle d’attente et, si tu le veux, sur le podium et au classement. Tu peux tout changer quand tu veux.</p><label>Nom ou pseudo<input id="nm-in" maxlength="30" autocomplete="nickname" value="${esc(S.ps[S.me]||S.names[S.me]||'')}" placeholder="Ex. Vincent, Doc Krebs…"></label><label class="inline"><input type="checkbox" id="nm-show"${S.hide[S.me]?'':' checked'}> Montrer ma note aux autres (podium et classements)</label><p class="mute sm">Si tu la masques, tu vois toujours ton score et ton rang ; les autres ne te voient pas dans les classements.</p><p class="warn" id="nm-err" role="alert"></p><div class="btns"><button class="btn" data-act="m-ok">Enregistrer</button><button class="btn ghost" data-act="m-close">Annuler</button></div>`);
 }
+const noteLink=()=>canW()&&hasName()?`<button class="link" data-act="toggle-hide">${S.hide[S.me]?'Ta note est masquée aux autres · la montrer':'Ta note est visible par les autres · la masquer'}</button>`:'';
 function need(u){if(S.pend.has(u)||!S.user?.profiles)return;S.pend.add(u);clearTimeout(nt);nt=setTimeout(loadNames,30)}
 async function loadNames(){
  const ids=[...S.pend].filter(u=>S.names[u]===undefined);if(!ids.length)return;
@@ -304,7 +308,8 @@ function rankData(range){
  return Object.values(m).sort((a,b)=>b.s-a.s||b.w-a.w);
 }
 function remain(){const L=S.live;if(!L||L.phase!=='question'||!L.dur)return null;return Math.max(0,L.dur-(Date.now()-S.loc.base)/1000)}
-function canAns(){const L=S.live;if(!L||L.phase!=='question'||!canW()||hostView())return false;const r=remain();return r===null||r>0}
+const hostPlays=()=>hostView()&&!!myAns();
+function canAns(){const L=S.live;if(!L||L.phase!=='question'||!canW()||(hostView()&&!myAns()))return false;const r=remain();return r===null||r>0}
 
 /* ---------- render ---------- */
 function render(){
@@ -327,10 +332,10 @@ function heroCard(){
   return card(`<p class="live"><i></i>En direct</p><h3 class="ct">${esc(L.title)}</h3><p class="mute">${esc(st)} · animé par ${esc(nm(L.host))}</p><div class="btns">${btn}</div>`,'on');
  }
  if(L){
-  const r=results(L.np??L.qs.length).slice(0,3);
+  const r=results(L.np??L.qs.length).filter(x=>shown(x.u)).slice(0,3);
   return card(`<p class="live off">Séance terminée</p><h3 class="ct">${esc(L.title)}</h3>${r.length?`<ol class="mini">${r.map(x=>`<li>${av(x.u)}<span>${who(x.u)}</span><b>${fmt(x.s)} pts</b></li>`).join('')}</ol>`:''}<div class="btns"><button class="btn" data-act="open-live">Voir les résultats</button>${canW()?`<button class="btn ghost" data-act="close">Fermer la séance</button>`:''}</div>`);
  }
- const top=rankData('week').slice(0,3);
+ const top=rankData('week').filter(x=>shown(x.u)).slice(0,3);
  const tip=S.banks.length?'Choisis une série plus bas et appuie sur Lancer : tes collègues verront un bouton Rejoindre ici.':'Crée une première série de questions, puis lance-la : tes collègues verront un bouton Rejoindre ici.';
  return card(top.length?`<h3>Podium de la semaine</h3><ol class="mini">${top.map(x=>`<li>${av(x.u)}<span>${who(x.u)}</span><b>${fmt(x.s)} pts</b></li>`).join('')}</ol><p class="mute sm">Aucune séance en cours. ${tip}</p>`:`<h3>Aucune séance en cours</h3><p class="mute">${tip}</p>`);
 }
@@ -344,14 +349,14 @@ function banksHtml(){
   return `<article class="bk">${b.theme?`<p class="chip">${esc(b.theme)}</p>`:''}<h3>${esc(b.title||'Sans titre')}</h3><p class="mute sm">${pl2(n,'question')} · ${n-m} QRU, ${m} QRM</p><p class="mute sm">${b.by?`Par ${esc(nm(b.by))} · `:''}${last?`jouée le ${esc(day(last.at))}`:'jamais jouée'}</p>${canW()?`<div class="btns"><button class="btn" data-act="launch" data-id="${esc(b.id)}">Lancer</button><button class="btn ghost" data-act="edit" data-id="${esc(b.id)}">Modifier</button></div>`:''}</article>`}).join('')}</div>`;
 }
 function rankHtml(){
- const r=rankData(S.range),max=Math.max(1,...r.map(x=>x.s));
+ const all=rankData(S.range),r=all.filter(x=>shown(x.u)),hid=all.length-r.length,max=Math.max(1,...r.map(x=>x.s));
  const tabs=[['week','7 jours'],['month','30 jours'],['all','Tout']].map(([k,t])=>`<button class="tab${S.range===k?' on':''}" data-act="range" data-k="${k}" aria-pressed="${S.range===k}">${t}</button>`).join('');
- return `<div class="shead"><h2>Classement</h2><div class="tabs">${tabs}</div></div>${r.length?`<ol class="rank">${r.map((x,i)=>`<li><span class="rk">${i+1}</span>${av(x.u)}<div><div class="rn"><b>${who(x.u)}</b><span>${fmt(x.s)} pts</span></div><div class="bar"><i style="width:${(100*x.s/max).toFixed(1)}%"></i></div><p class="mute sm">${pl2(x.k,'séance')} · ${pct(x.s,x.n)} % de réussite${x.w?` · ${pl2(x.w,'victoire')}`:''}</p></div></li>`).join('')}</ol>`:`<p class="empty">Le classement se remplit à la fin de chaque séance.</p>`}`;
+ return `<div class="shead"><h2>Classement</h2><div class="tabs">${tabs}</div></div>${r.length?`<ol class="rank">${r.map((x,i)=>`<li><span class="rk">${i+1}</span>${av(x.u)}<div><div class="rn"><b>${who(x.u)}</b><span>${fmt(x.s)} pts</span></div><div class="bar"><i style="width:${(100*x.s/max).toFixed(1)}%"></i></div><p class="mute sm">${pl2(x.k,'séance')} · ${pct(x.s,x.n)} % de réussite${x.w?` · ${pl2(x.w,'victoire')}`:''}${x.u===S.me&&S.hide[S.me]?' · masqué aux autres':''}</p></div></li>`).join('')}</ol>`:`<p class="empty">Le classement se remplit à la fin de chaque séance.</p>`}${hid?`<p class="mute sm mt">${hid>1?`${hid} personnes ont`:'1 personne a'} choisi de masquer sa note.</p>`:''}`;
 }
 function histHtml(){
  const h=S.hist.slice(0,12);
- return `<div class="shead"><h2>Dernières séances</h2></div>${h.length?`<ul class="hist">${h.map(x=>{const res=[...(x.res||[])].sort((a,b)=>(b.s||0)-(a.s||0)||(a.t||0)-(b.t||0)),w=res[0];
-  return `<li><div class="hd"><b>${esc(x.title||'Séance')}</b><span class="mute sm">${esc(day(x.at||0))} · animée par ${esc(nm(x.host))}</span><span class="sm">${pl2(res.length,'participant')}${w?` · 1<sup>er</sup> ${esc(nm(w.u))}, ${fmt(w.s)} / ${x.n}`:''}</span></div>${S.owner||window.QDS_SITE?`<button class="ico" data-act="del-hist" data-id="${esc(x.id)}" aria-label="Supprimer cette séance">${ic('trash')}</button>`:''}</li>`}).join('')}</ul>`:`<p class="empty">Aucune séance enregistrée pour l’instant.</p>`}`;
+ return `<div class="shead"><h2>Dernières séances</h2></div>${h.length?`<ul class="hist">${h.map(x=>{const res=[...(x.res||[])].sort((a,b)=>(b.s||0)-(a.s||0)||(a.t||0)-(b.t||0)),w=res.find(r=>shown(r.u));
+  return `<li><div class="hd"><b>${esc(x.title||'Séance')}</b><span class="mute sm">${esc(day(x.at||0))} · animée par ${esc(nm(x.host))}</span><span class="sm">${pl2(res.length,'participant')}${w?` · ${w===res[0]?'1<sup>er</sup>':'meilleure note visible :'} ${esc(nm(w.u))}, ${fmt(w.s)} / ${x.n}`:''}</span></div>${S.owner||window.QDS_SITE?`<button class="ico" data-act="del-hist" data-id="${esc(x.id)}" aria-label="Supprimer cette séance">${ic('trash')}</button>`:''}</li>`}).join('')}</ul>`:`<p class="empty">Aucune séance enregistrée pour l’instant.</p>`}`;
 }
 function siteBand(){const url=location.origin+location.pathname,code=window.QDS_ROOM||'';return `<section class="band"><div class="wrap"><h2>Inviter les collègues</h2><ol class="steps"><li>Envoie sur Discord le lien du site et le code de la salle : <b>${esc(url)}</b> · code <b>${esc(code)}</b></li><li>Chacun ouvre le lien, tape le code une seule fois, puis choisit son nom. Aucun compte n’est nécessaire.</li><li>Garde le code entre vous : sans lui, on ne voit ni les séries ni les images.</li></ol><div class="btns"><button class="btn ghost" data-act="copy-invite">Copier le message d’invitation</button><button class="link" data-act="leave-room">Changer de salle sur cet appareil</button></div></div></section>`}
 function renderHome(){
@@ -373,18 +378,25 @@ function rankList(rs,np){return rs.length?`<ol class="rank">${rs.map((r,i)=>`<li
 function lobby(){
  const L=S.live,ps=players(),mine=!!myAns();
  const chips=ps.length?`<ul class="chips">${ps.map(a=>`<li>${av(a.u)}${who(a.u)}</li>`).join('')}</ul>`:`<p class="mute">Personne pour l’instant.</p>`;
- if(hostView())return `<div class="lob"><h2>Salle d’attente</h2><p class="bign">${ps.length} <span>${ps.length>1?'personnes prêtes':'personne prête'}</span></p>${chips}<p class="mute">Tes collègues ouvrent cette page et appuient sur Rejoindre. ${pl2(L.qs.length,'question')}, ${L.dur?`${L.dur} s par question`:'sans chrono'}.</p><div class="btns"><button class="btn big" data-act="go">Commencer</button><button class="btn ghost" data-act="close">Annuler la séance</button></div></div>`;
- return `<div class="lob"><h2>${mine?'Tu es inscrit·e':'Salle d’attente'}</h2><p class="mute">${mine?`La première question arrive dès que ${esc(nm(L.host))} lance la séance.`:'La séance va bientôt commencer.'}</p>${!mine&&canW()?`<button class="btn big" data-act="join">Rejoindre</button>`:''}${mine?`<button class="link" data-act="name">Changer mon nom (${esc(nm(S.me))})</button>`:''}${roNote()}<h3 class="mt">Déjà là</h3>${chips}</div>`;
+ if(hostView())return `<div class="lob"><h2>Salle d’attente</h2><p class="bign">${ps.length} <span>${ps.length>1?'personnes prêtes':'personne prête'}</span></p>${chips}<p class="mute">Tes collègues ouvrent cette page et appuient sur Rejoindre. ${pl2(L.qs.length,'question')}, ${L.dur?`${L.dur} s par question`:'sans chrono'}.</p>
+  <div class="hplay"><button class="btn ${mine?'':'ghost'}" data-act="host-play" aria-pressed="${mine}">${mine?'✓ Tu réponds aussi':'Je réponds aussi'}</button><p class="mute sm">${mine?'Tu réponds sur cet écran comme les autres ; la réponse reste cachée jusqu’à la correction. Appuie à nouveau pour seulement animer.':'Pour jouer en animant : tu réponds sur cet écran, sans voir la réponse avant les autres.'}</p>${mine?noteLink():''}</div>
+  <div class="btns"><button class="btn big" data-act="go">Commencer</button><button class="btn ghost" data-act="close">Annuler la séance</button></div></div>`;
+ return `<div class="lob"><h2>${mine?'Tu es inscrit·e':'Salle d’attente'}</h2><p class="mute">${mine?`La première question arrive dès que ${esc(nm(L.host))} lance la séance.`:'La séance va bientôt commencer.'}</p>${!mine&&canW()?`<button class="btn big" data-act="join">Rejoindre</button>`:''}${mine?`<button class="link" data-act="name">Changer mon nom (${esc(nm(S.me))})</button>${noteLink()}`:''}${roNote()}<h3 class="mt">Déjà là</h3>${chips}</div>`;
 }
 function hostQ(){
- const L=S.live,q=L.qs[L.i],rev=L.phase==='reveal',ps=players(),done=ps.filter(a=>a.a?.[L.i]),d=rev?dist(q):null,show=rev||S.peek,last=L.i+1>=L.qs.length;
+ const L=S.live,q=L.qs[L.i],rev=L.phase==='reveal',ps=players(),done=ps.filter(a=>a.a?.[L.i]),d=rev?dist(q):null,hp=hostPlays(),show=rev||(S.peek&&!hp),last=L.i+1>=L.qs.length;
  const opts=q.ch.map((c,j)=>`<li class="opt${show&&q.c.includes(j)?' ok':''}"${rev?` style="--p:${d[j]}%"`:''}><span class="let">${LET[j]}</span><span class="otx">${esc(c)}</span>${rev?`<span class="pc">${d[j]} %</span>`:''}</li>`).join('');
- const side=rev?`<h3>Classement provisoire</h3>${rankList(results(L.i+1).slice(0,8),L.i+1)}<button class="btn big" data-act="next">${last?'Voir le classement final':'Question suivante'}</button>`
-  :`<p class="cnt"><b>${done.length}</b> / ${ps.length} ont répondu</p>${L.dur?`<p class="tt" id="ttx"></p>`:''}<button class="btn big${ps.length&&done.length===ps.length?' pulse':''}" data-act="reveal">Révéler la réponse</button><button class="link" data-act="peek">${S.peek?'Masquer':'Voir'} la réponse (pour toi seulement)</button>${ps.length?`<ul class="who">${ps.map(a=>`<li class="${a.a?.[L.i]?'y':''}">${av(a.u)}${esc(nm(a.u))}</li>`).join('')}</ul>`:''}`;
- return `<div class="qgrid"><div>${qHead(q)}<ol class="opts">${opts}</ol>${rev?corr(q):''}</div><aside class="side">${side}<button class="link danger" data-act="end">Terminer la séance maintenant</button></aside></div>`;
+ const ab=hp?ansBlock(q):null;
+ const side=rev?`<h3>Classement provisoire</h3>${rankList(results(L.i+1).filter(r=>shown(r.u)).slice(0,8),L.i+1)}<button class="btn big" data-act="next">${last?'Voir le classement final':'Question suivante'}</button>`
+  :`<p class="cnt"><b>${done.length}</b> / ${ps.length} ont répondu</p>${L.dur?`<p class="tt" id="ttx"></p>`:''}<button class="btn big${ps.length&&done.length===ps.length?' pulse':''}" data-act="reveal">Révéler la réponse</button>${hp?'':`<button class="link" data-act="peek">${S.peek?'Masquer':'Voir'} la réponse (pour toi seulement)</button>`}${ps.length?`<ul class="who">${ps.map(a=>`<li class="${a.a?.[L.i]?'y':''}">${av(a.u)}${esc(nm(a.u))}</li>`).join('')}</ul>`:''}`;
+ return `<div class="qgrid"><div>${qHead(q)}${hp?`<div class="opts play">${ab.opts}</div><div class="foot">${ab.foot}</div>`:`<ol class="opts">${opts}</ol>`}${rev?corr(q):''}</div><aside class="side">${side}<button class="link danger" data-act="end">Terminer la séance maintenant</button></aside></div>`;
 }
 function playQ(){
- const L=S.live,q=L.qs[L.i],rev=L.phase==='reveal',me=myAns(),mine=me?.a?.[L.i],can=canAns(),d=rev?dist(q):null;
+ const L=S.live,q=L.qs[L.i],rev=L.phase==='reveal',{opts,foot}=ansBlock(q);
+ return `<div class="pq">${qHead(q)}${L.dur&&!rev?`<p class="tt" id="ttx"></p>`:''}<div class="opts play">${opts}</div><div class="foot">${foot}</div>${rev?corr(q)+'<p class="mute sm mt">En attente de la question suivante…</p>':''}</div>`;
+}
+function ansBlock(q){
+ const L=S.live,rev=L.phase==='reveal',me=myAns(),mine=me?.a?.[L.i],can=canAns(),d=rev?dist(q):null;
  const picks=rev?(mine?.p||[]):S.loc.picks;
  const opts=q.ch.map((c,j)=>{const on=picks.includes(j),ok=q.c.includes(j);let cl='opt';if(rev){if(ok)cl+=' ok';else if(on)cl+=' ko'}else if(on)cl+=' on';
   return `<button class="${cl}" data-act="pick" data-i="${j}"${rev?` style="--p:${d[j]}%"`:''}${can?'':' disabled'} aria-pressed="${on}"><span class="let">${LET[j]}</span><span class="otx">${esc(c)}</span>${rev?`<span class="pc">${on?'ton choix · ':''}${d[j]} %</span>`:''}</button>`}).join('');
@@ -398,16 +410,16 @@ function playQ(){
   const v=mine?pts(q,mine.p):0,dd=mine?disc(q,mine.p):0;
   const msg=!mine?'Pas de réponse · 0 point':v===1?'Parfait · +1 point':q.k==='qrm'&&v>0?`${pl2(dd,'discordance')} · +${fmt(v)} point`:'Raté · 0 point';
   const rs=results(L.i+1),pos=rs.findIndex(r=>r.u===S.me);
-  foot=`${canW()?`<p class="res ${v===1?'good':v>0?'mid':'bad'}">${esc(msg)}</p>`:''}${pos>=0?`<p class="mute">Tu es ${pos+1}<sup>${pos?'e':'er'}</sup> sur ${rs.length} · ${fmt(rs[pos].s)} pts</p>`:''}`;
+  foot=`${canW()?`<p class="res ${v===1?'good':v>0?'mid':'bad'}">${esc(msg)}</p>`:''}${pos>=0?`<p class="mute">Tu es ${pos+1}<sup>${pos?'e':'er'}</sup> sur ${rs.length} · ${fmt(rs[pos].s)} pts${S.hide[S.me]?' · ta note est masquée aux autres':''}</p>`:''}`;
  }
- return `<div class="pq">${qHead(q)}${L.dur&&!rev?`<p class="tt" id="ttx"></p>`:''}<div class="opts play">${opts}</div><div class="foot">${foot}</div>${rev?corr(q)+'<p class="mute sm mt">En attente de la question suivante…</p>':''}</div>`;
+ return {opts,foot};
 }
 function endView(){
- const L=S.live,np=L.np??L.qs.length,rs=results(np),me=myAns();
+ const L=S.live,np=L.np??L.qs.length,all=results(np),rs=all.filter(r=>shown(r.u)),hid=all.length-rs.length,me=myAns(),mpos=all.findIndex(r=>r.u===S.me);
  const pod=[[rs[1],2],[rs[0],1],[rs[2],3]].map(([r,k])=>r?`<div class="pod p${k}">${av(r.u)}<b>${esc(nm(r.u))}</b><span class="sm">${fmt(r.s)} pts</span><i>${k}</i></div>`:'<div></div>').join('');
  const review=L.qs.slice(0,np).map((q,i)=>{const p=me?.a?.[i]?.p,v=p?pts(q,p):null;
   return `<details class="rv"><summary><span>Q${i+1}. ${esc(q.q)}</span>${v===null?'':`<b class="${v===1?'good':v>0?'mid':'bad'}">${fmt(v)}</b>`}</summary><ul>${q.ch.map((c,j)=>`<li class="${q.c.includes(j)?'ok':''}"><span class="let">${LET[j]}</span><span>${esc(c)}${p?.includes(j)?' <em>· ton choix</em>':''}</span></li>`).join('')}</ul>${q.ex?`<p>${esc(q.ex)}</p>`:''}${figsHtml(q)}</details>`}).join('');
- return `<div class="end"><h2>Résultats</h2>${rs.length?`<div class="podium">${pod}</div>${rankList(rs,np)}`:`<p class="empty mt">Personne n’a répondu.</p>`}<h3 class="mt">Revoir les questions</h3>${review||'<p class="empty">Aucune question jouée.</p>'}<div class="btns mt">${canW()?`<button class="btn" data-act="close">Fermer la séance</button>`:''}<button class="btn ghost" data-act="home">Accueil</button></div></div>`;
+ return `<div class="end"><h2>Résultats</h2>${mpos>=0?`<p class="mute">Ton résultat : ${fmt(all[mpos].s)} / ${np} · ${mpos+1}<sup>${mpos?'e':'er'}</sup> sur ${all.length}${S.hide[S.me]?' · masqué aux autres':''}</p>${noteLink()}`:''}${rs.length?`<div class="podium">${pod}</div>${rankList(rs,np)}`:`<p class="empty mt">${all.length?'Personne n’a choisi de montrer sa note.':'Personne n’a répondu.'}</p>`}${hid?`<p class="mute sm">${hid>1?`${hid} personnes ont`:'1 personne a'} choisi de masquer sa note.</p>`:''}<h3 class="mt">Revoir les questions</h3>${review||'<p class="empty">Aucune question jouée.</p>'}<div class="btns mt">${canW()?`<button class="btn" data-act="close">Fermer la séance</button>`:''}<button class="btn ghost" data-act="home">Accueil</button></div></div>`;
 }
 function renderLive(){
  const L=S.live,h=hostView(),inQ=L.phase==='question'||L.phase==='reveal';
@@ -567,6 +579,9 @@ document.addEventListener('click',e=>{
   back:()=>A.home(),
   'open-live':()=>{S.view='live';render();scrollTo(0,0)},
   name:()=>nameDlg(),
+  'toggle-hide':()=>{if(!hasName())return nameDlg();const hide=!S.hide[S.me];savePseudo(S.ps[S.me]||S.names[S.me]||'',hide);toast(hide?'Ta note est maintenant masquée aux autres.':'Ta note est maintenant visible par les autres.')},
+  'host-play':async()=>{const L=S.live;if(!L||!isHost())return;if(myAns()){await write(myPath(),r=>r.delete());return}
+   const go=async()=>{S.peek=false;await write(myPath(),r=>r.set({u:S.me,sid:L.sid,at:Date.now(),a:{}}))};if(!hasName())return nameDlg(go);go()},
   'copy-invite':()=>{const t=`Quiz du soir : ${location.origin+location.pathname}\nCode de la salle : ${window.QDS_ROOM||''}`;navigator.clipboard.writeText(t).then(()=>toast('Message copié : colle-le sur Discord.'),()=>modal(`<h3>Message d’invitation</h3><textarea rows="3" readonly>${esc(t)}</textarea><div class="btns"><button class="btn ghost" data-act="m-close">Fermer</button></div>`))},
   'leave-room':()=>ask('Changer de salle ?','Cet appareil oubliera le code de la salle ; il faudra le retaper.','Changer de salle',()=>window.QDS_LEAVE?.()),
   'host-here':()=>{setPl('');S.view='live';render();scrollTo(0,0)},
@@ -626,7 +641,7 @@ function subscribe(){
  S.db.collection('banks').onSnapshot(s=>{S.banks=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(b.upd||0)-(a.upd||0));if(!s.metadata.fromCache)S.loaded.b=1;done();refresh()},fail);
  S.db.doc('live/current').onSnapshot(s=>{S.live=s.exists?s.data():null;if(!s.metadata.fromCache)S.loaded.l=1;done();onLive()},fail);
  S.db.collection('answers').onSnapshot(s=>{S.ans=s.docs.map(x=>({id:x.id,...x.data()}));if(!s.metadata.fromCache)S.loaded.a=1;done();refresh()},fail);
- S.db.collection('pseudos').onSnapshot(s=>{const m={};s.docs.forEach(x=>{const d=x.data();if(d?.u&&typeof d.n==='string'&&d.n.trim())m[d.u]=d.n.trim().slice(0,30)});S.ps=m;refresh()},()=>{});
+ S.db.collection('pseudos').onSnapshot(s=>{const m={},h={};s.docs.forEach(x=>{const d=x.data();if(!d?.u)return;if(typeof d.n==='string'&&d.n.trim())m[d.u]=d.n.trim().slice(0,30);if(d.hide===true)h[d.u]=true});S.ps=m;S.hide=h;refresh()},()=>{});
  S.db.collection('history').orderBy('at','desc').limit(400).onSnapshot(s=>{S.hist=s.docs.map(x=>({id:x.id,...x.data()}));if(!s.metadata.fromCache)S.loaded.h=1;done();refresh()},fail);
 }
 async function start(hd){
