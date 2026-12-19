@@ -424,7 +424,7 @@ function endView(){
 function renderLive(){
  const L=S.live,h=hostView(),inQ=L.phase==='question'||L.phase==='reveal';
  const body=L.phase==='lobby'?lobby():L.phase==='end'?endView():h?hostQ():playQ();
- main.innerHTML=`<section class="band lhead"><div class="wrap lrow"><div><p class="kick">${esc(L.theme||'Séance en cours')}</p><h1 class="lt">${esc(L.title)}</h1></div><div class="lmeta">${inQ?`<span><b>${L.i+1}</b> / ${L.qs.length}</span>`:''}<span>${h?'Tu animes':isHost()?'Tu animes · ici tu réponds':'Animé par '+esc(nm(L.host))}</span>${isHost()&&!h&&L.phase!=='end'?`<button class="btn ghost" data-act="host-here">Animer ici</button>`:''}${!isHost()&&inQ&&canW()?`<button class="btn ghost" data-act="take">Prendre la main</button>`:''}<button class="btn ghost" data-act="home">Accueil</button></div></div>${L.phase==='question'&&L.dur?`<div class="tline"><i id="tbar"></i></div>`:''}</section><section class="band"><div class="wrap">${body}</div></section>`;
+ main.innerHTML=`<section class="band lhead"><div class="wrap lrow"><div><p class="kick">${esc(L.theme||'Séance en cours')}</p><h1 class="lt">${esc(L.title)}</h1></div><div class="lmeta">${inQ?`<span><b>${L.i+1}</b> / ${L.qs.length}</span>`:''}<span>${h?'Tu animes':isHost()?'Tu animes · ici tu réponds':'Animé par '+esc(nm(L.host))}</span>${isHost()&&!h&&L.phase!=='end'?`<button class="btn ghost" data-act="host-here">Animer ici</button>`:''}${isHost()&&L.phase!=='end'?`<button class="btn ghost" data-act="give">Donner la main</button>`:''}${!isHost()&&L.phase!=='end'&&canW()?`<button class="btn ghost" data-act="take">Prendre la main</button>`:''}<button class="btn ghost" data-act="home">Accueil</button></div></div>${L.phase==='question'&&L.dur?`<div class="tline"><i id="tbar"></i></div>`:''}</section><section class="band"><div class="wrap">${body}</div></section>`;
  tick();
 }
 function tick(){
@@ -591,7 +591,11 @@ document.addEventListener('click',e=>{
   go:hostGo,reveal:hostReveal,next:hostNext,peek:()=>{S.peek=!S.peek;render()},
   end:()=>ask('Terminer la séance ?','Les résultats des questions déjà corrigées seront enregistrés.','Terminer',hostEnd),
   close:()=>ask(S.live?.phase==='end'?'Fermer la séance ?':'Annuler la séance ?',S.live?.phase==='end'?'Les résultats restent dans l’historique.':'Personne n’a encore répondu : rien ne sera enregistré.',S.live?.phase==='end'?'Fermer':'Annuler la séance',closeLive),
-  take:()=>ask('Prendre la main ?',`Tu deviens l’animateur·rice à la place de ${nm(S.live?.host)}. Ne le fais que si cette personne a quitté la séance.`,'Prendre la main',()=>upd({host:S.me})),
+  take:()=>ask('Prendre la main ?',`Tu deviens l’animateur·rice à la place de ${nm(S.live?.host)} : c’est toi qui lanceras les questions et la correction. Tout le monde en sera prévenu.`,'Prendre la main',()=>{if(!hasName())return nameDlg(()=>upd({host:S.me}));upd({host:S.me})}),
+  give:()=>{const L=S.live;if(!L||!isHost())return;const c=players().filter(a=>a.u!==S.me);
+   if(!c.length)return toast('Personne d’autre n’a encore rejoint la séance.');
+   modal(`<h3>Donner la main à…</h3><p class="mute sm">La personne choisie lance les questions et la correction à ta place. Tu continues de répondre si tu jouais déjà.</p><div class="btns" style="display:grid;gap:8px">${c.map(a=>`<button class="btn ghost" data-act="give-to" data-u="${esc(a.u)}" style="justify-content:flex-start">${av(a.u)} ${esc(nm(a.u))}</button>`).join('')}</div><div class="btns"><button class="btn ghost" data-act="m-close">Annuler</button></div>`)},
+  'give-to':()=>{const u=b.dataset.u;if(!u||!isHost())return;closeModal();upd({host:u})},
   pick:()=>pick(j),send:submit,
   'del-hist':()=>ask('Supprimer cette séance ?','Ses points seront retirés du classement.','Supprimer',()=>write('history/'+b.dataset.id,r=>r.delete())),
   'add-q':()=>{d.qs.push(blankQ());dirty();renderEdit();const t=main.querySelector(`[data-q="${d.qs.length-1}"] textarea`);t?.scrollIntoView({block:'center'});t?.focus()},
@@ -631,6 +635,8 @@ function refresh(){if(S.view!=='edit')render()}
 function onLive(){
  const L=S.live;
  if(!L&&S.view==='live')S.view='home';
+ if(L&&S.hostSeen&&S.hostSeen.sid===L.sid&&S.hostSeen.u!==L.host&&L.phase!=='end')toast(L.host===S.me?'Tu animes maintenant la séance.':`${nm(L.host)} anime maintenant la séance.`);
+ S.hostSeen=L?{sid:L.sid,u:L.host}:null;
  if(L&&L.phase==='question'){const key=L.sid+':'+L.i;if(S.loc.key!==key){const now=Date.now(),qa=L.qAt||0,base=qa&&now>=qa&&now-qa<(L.dur||600)*1000+5000?qa:now,prev=myAns()?.a?.[L.i];S.loc={key,base,picks:prev?[...prev.p]:[],dirty:false,locked:false}}}
  refresh();
 }
