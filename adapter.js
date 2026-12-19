@@ -200,6 +200,25 @@
       };
     },
   };
+  /* ---------- nouvelle version du site : proposer de recharger ---------- */
+  const myVersion = () => (document.querySelector('meta[name="qds-version"]') || {}).content || "";
+  async function checkVersion() {
+    try {
+      if (document.getElementById("qds-update") || !myVersion()) return;
+      const t = await (await fetch(location.pathname + "?v=" + Date.now(), { cache: "no-store" })).text();
+      const m = t.match(/name="qds-version" content="([^"]+)"/);
+      if (!m || m[1] === myVersion()) return;
+      const bar = document.createElement("div");
+      bar.id = "qds-update";
+      bar.setAttribute("role", "status");
+      bar.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:40;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 16px;background:#cf3a32;color:#fff;font:700 16px/1.3 'Atkinson Hyperlegible',system-ui,sans-serif";
+      bar.innerHTML = '<span>Une nouvelle version du quiz est disponible.</span><button type="button" style="min-height:40px;padding:6px 16px;border-radius:10px;border:2px solid #fff;background:#fff;color:#cf3a32;font:inherit;cursor:pointer">Recharger</button>';
+      bar.querySelector("button").addEventListener("click", () => location.reload());
+      document.body.append(bar);
+    } catch {}
+  }
+  setInterval(checkVersion, 90000);
+
   window.claude = { use: name => (caps[name] ? caps[name]().catch(e => { console.error(e); return null; }) : Promise.resolve(null)) };
   window.QDS_READY = ready;
 })();

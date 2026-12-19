@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<script src="config.js?v=5"></script>
-<script src="adapter.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="adapter.js?v=6"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quiz du soir</title>
+<meta name="qds-version" content="6">
 <meta name="claude:search" content="Quiz en direct entre collègues : une personne anime une série de QCM, les autres répondent depuis leur téléphone, puis voient la correction, la répartition des réponses et le classement. Questions QRU et QRM notées comme à l'EDN, séries modifiables ou collées depuis un texte, classement général des soirées. Ressemble à Wooclap ou Kahoot, aux couleurs bleu-vert avec un tracé d'ECG.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -382,7 +383,7 @@ function lobby(){
  const L=S.live,ps=players(),mine=!!myAns();
  const chips=ps.length?`<ul class="chips">${ps.map(a=>`<li>${av(a.u)}${who(a.u)}</li>`).join('')}</ul>`:`<p class="mute">Personne pour l’instant.</p>`;
  if(hostView())return `<div class="lob"><h2>Salle d’attente</h2><p class="bign">${ps.length} <span>${ps.length>1?'personnes prêtes':'personne prête'}</span></p>${chips}<p class="mute">Tes collègues ouvrent cette page et appuient sur Rejoindre. ${pl2(L.qs.length,'question')}, ${L.dur?`${L.dur} s par question`:'sans chrono'}.</p>
-  <div class="hplay"><button class="btn ${mine?'':'ghost'}" data-act="host-play" aria-pressed="${mine}">${mine?'✓ Tu réponds aussi':'Je réponds aussi'}</button><p class="mute sm">${mine?'Tu réponds sur cet écran comme les autres ; la réponse reste cachée jusqu’à la correction. Appuie à nouveau pour seulement animer.':'Pour jouer en animant : tu réponds sur cet écran, sans voir la réponse avant les autres.'}</p>${mine?noteLink():''}</div>
+  <div class="hplay">${mine?`<p><b>Tu réponds aussi</b>, sur cet écran, comme les autres : la réponse reste cachée jusqu’à la correction.</p><button class="link" data-act="host-play">Seulement animer, sans répondre</button>${noteLink()}`:`<p class="mute sm">Tu animes sans répondre.</p><button class="btn" data-act="host-play">Je réponds aussi</button>`}</div>
   <div class="btns"><button class="btn big" data-act="go">Commencer</button><button class="btn ghost" data-act="close">Annuler la séance</button></div></div>`;
  return `<div class="lob"><h2>${mine?'Tu es inscrit·e':'Salle d’attente'}</h2><p class="mute">${mine?`La première question arrive dès que ${esc(nm(L.host))} lance la séance.`:'La séance va bientôt commencer.'}</p>${!mine&&canW()?`<button class="btn big" data-act="join">Rejoindre</button>`:''}${mine?`<button class="link" data-act="name">Changer mon nom (${esc(nm(S.me))})</button>${noteLink()}`:''}${roNote()}<h3 class="mt">Déjà là</h3>${chips}</div>`;
 }
@@ -392,7 +393,7 @@ function hostQ(){
  const ab=hp?ansBlock(q):null;
  const side=rev?`<h3>Classement provisoire</h3>${rankList(results(L.i+1).filter(r=>shown(r.u)).slice(0,8),L.i+1)}<button class="btn big" data-act="next">${last?'Voir le classement final':'Question suivante'}</button>`
   :`<p class="cnt"><b>${done.length}</b> / ${ps.length} ont répondu</p>${L.dur?`<p class="tt" id="ttx"></p>`:''}<button class="btn big${ps.length&&done.length===ps.length?' pulse':''}" data-act="reveal">Révéler la réponse</button>${hp?'':`<button class="link" data-act="peek">${S.peek?'Masquer':'Voir'} la réponse (pour toi seulement)</button>`}${ps.length?`<ul class="who">${ps.map(a=>`<li class="${a.a?.[L.i]?'y':''}">${av(a.u)}${esc(nm(a.u))}</li>`).join('')}</ul>`:''}`;
- return `<div class="qgrid"><div>${qHead(q)}${hp?`<div class="opts play">${ab.opts}</div><div class="foot">${ab.foot}</div>`:`<ol class="opts">${opts}</ol>`}${rev?corr(q):''}</div><aside class="side">${side}<button class="link danger" data-act="end">Terminer la séance maintenant</button></aside></div>`;
+ return `<div class="qgrid"><div>${qHead(q)}${hp?`<div class="opts play">${ab.opts}</div><div class="foot">${ab.foot}</div>`:`<ol class="opts">${opts}</ol>`}${rev?corr(q):''}</div><aside class="side">${hp?'':`<button class="btn ghost" data-act="host-play">Je réponds aussi</button>`}${side}<button class="link danger" data-act="end">Terminer la séance maintenant</button></aside></div>`;
 }
 function playQ(){
  const L=S.live,q=L.qs[L.i],rev=L.phase==='reveal',{opts,foot}=ansBlock(q);
@@ -451,7 +452,9 @@ async function startSession(ids,dur,mix){
  if(!qs.length){toast('Cette série est vide.');return}
  const b=bs[0],title=multi?'Mix · '+bs.map(x=>x.theme||x.title).join(' + '):b.title||'Séance';
  const L={sid:rid(),bankId:b.id,bankIds:bs.map(x=>x.id),title,theme:multi?'Séries enchaînées':b.theme||'',host:S.me,phase:'lobby',i:0,qs,dur,at:Date.now(),qAt:0};
- if(await write('live/current',r=>r.set(L))){S.view='live';render();scrollTo(0,0)}
+ if(await write('live/current',r=>r.set(L))){S.view='live';render();scrollTo(0,0);
+  const seat=()=>write(myPath(),r=>r.set({u:S.me,sid:L.sid,at:Date.now(),a:{}}));
+  if(hasName())seat();else nameDlg(seat)}
 }
 function hostGo(){upd({phase:'question',i:0,qAt:Date.now()})}
 function hostReveal(){if(S.live?.phase==='question')upd({phase:'reveal'})}
@@ -584,7 +587,7 @@ document.addEventListener('click',e=>{
   'open-live':()=>{S.view='live';render();scrollTo(0,0)},
   name:()=>nameDlg(),
   'toggle-hide':()=>{if(!hasName())return nameDlg();const hide=!S.hide[S.me];savePseudo(S.ps[S.me]||S.names[S.me]||'',hide);toast(hide?'Ta note est maintenant masquée aux autres.':'Ta note est maintenant visible par les autres.')},
-  'host-play':async()=>{const L=S.live;if(!L||!isHost())return;if(myAns()){await write(myPath(),r=>r.delete());return}
+  'host-play':async()=>{const L=S.live;if(!L||!isHost())return;if(myAns()){if(L.phase!=='lobby')return;await write(myPath(),r=>r.delete());return}
    const go=async()=>{S.peek=false;await write(myPath(),r=>r.set({u:S.me,sid:L.sid,at:Date.now(),a:{}}))};if(!hasName())return nameDlg(go);go()},
   'copy-invite':()=>{const t=`Quiz du soir : ${location.origin+location.pathname}\nCode de la salle : ${window.QDS_ROOM||''}`;navigator.clipboard.writeText(t).then(()=>toast('Message copié : colle-le sur Discord.'),()=>modal(`<h3>Message d’invitation</h3><textarea rows="3" readonly>${esc(t)}</textarea><div class="btns"><button class="btn ghost" data-act="m-close">Fermer</button></div>`))},
   'leave-room':()=>ask('Changer de salle ?','Cet appareil oubliera le code de la salle ; il faudra le retaper.','Changer de salle',()=>window.QDS_LEAVE?.()),
