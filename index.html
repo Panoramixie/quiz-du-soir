@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quiz du soir</title>
-<meta name="qds-version" content="8">
+<meta name="qds-version" content="9">
 <meta name="claude:search" content="Quiz en direct entre collègues : une personne anime une série de QCM, les autres répondent depuis leur téléphone, puis voient la correction, la répartition des réponses et le classement. Questions QRU et QRM notées comme à l'EDN, séries modifiables ou collées depuis un texte, classement général des soirées. Ressemble à Wooclap ou Kahoot, aux couleurs bleu-vert avec un tracé d'ECG.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -599,9 +599,22 @@ function check(d){
  return null;
 }
 function tidy(q){if(q.k==='qroc')return{id:q.id,k:'qroc',o:q.o||'co',q:q.q.trim(),ch:[],c:[],rep:(q.rep||'').trim(),ok:(q.ok||[]).map(x=>String(x).trim()).filter(Boolean),ex:(q.ex||'').trim(),img:q.img||null,...(q.from?{from:q.from}:{}),fig:(q.fig||[]).filter(f=>f.a).map(f=>({a:f.a,cap:(f.cap||'').trim()}))};const ch=[],c=[];q.ch.forEach((t,j)=>{if(t.trim()){if(q.c.includes(j))c.push(ch.length);ch.push(t.trim())}});return{id:q.id,k:q.k,...(q.o?{o:q.o}:{}),q:q.q.trim(),ch,c,ex:(q.ex||'').trim(),img:q.img||null,...(q.from?{from:q.from}:{}),fig:(q.fig||[]).filter(f=>f.a).map(f=>({a:f.a,cap:(f.cap||'').trim()}))}}
-function importSerie(){const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{let b;try{b=JSON.parse(await f.files[0].text())}catch{return toast('Ce fichier n’est pas une série lisible.')}
- try{const qs=(b.qs||[]).map(q=>({id:rid(),k:'qru',o:'',q:'',ch:[],c:[],rep:'',ok:[],ex:'',...q})),d={qs},bad=check(d);if(bad)return toast(bad[1]);
- const id=rid();if(await write('banks/'+id,r=>r.set({title:String(b.title||'Série de Med Engine').slice(0,120),theme:String(b.theme||'').slice(0,60),by:S.me,at:Date.now(),upd:Date.now(),qs:qs.map(tidy)})))toast(`Série importée : ${mix(qs)}.`)}catch{toast('Ce fichier n’a pas la forme d’une série.')}};f.click()}
+/* une série venue d'un fichier ou d'une adresse : chaque champ est reconstruit, rien n'est repris tel quel */
+function readSerie(b){const str=x=>x==null?'':String(x),arr=x=>Array.isArray(x)?x:[];
+ const qs=arr(b?.qs).slice(0,200).map((q,i)=>({id:str(q.id).replace(/[^\w:.-]/g,'').slice(0,80)||rid()+i,k:['qru','qrm','qroc'].includes(q.k)?q.k:'qru',o:['an','co'].includes(q.o)?q.o:'',q:str(q.q),ch:arr(q.ch).slice(0,8).map(str),c:arr(q.c).filter(Number.isInteger),rep:str(q.rep),ok:arr(q.ok).map(str),ex:str(q.ex),img:null}));
+ return{title:str(b?.title||'Série de Med Engine').slice(0,120),theme:str(b?.theme).slice(0,60),dur:[0,30,60,90].includes(b?.dur)?b.dur:60,qs}}
+async function addSerie(b){const bad=check({qs:b.qs});if(bad){toast(bad[1]);return''}
+ const id=rid(),body={title:b.title,theme:b.theme,by:S.me,at:Date.now(),upd:Date.now(),qs:b.qs.map(tidy)};
+ if(!await write('banks/'+id,r=>r.set(body)))return'';if(!S.banks.some(x=>x.id===id))S.banks.unshift({id,...body});return id}
+function importSerie(){const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{let b;try{b=readSerie(JSON.parse(await f.files[0].text()))}catch{return toast('Ce fichier n’est pas une série lisible.')}
+ if(await addSerie(b))toast(`Série importée : ${mix(b.qs)}.`)};f.click()}
+/* « Interro ce soir » de Med Engine : la série arrive après le # de l'adresse, que le navigateur n'envoie à aucun serveur */
+async function offerSerie(){const m=location.hash.match(/^#serie=([\w-]+)$/);if(!m)return;history.replaceState(null,'',location.pathname+location.search);let b;
+ try{const bin=Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));b=readSerie(JSON.parse(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()))}catch{return toast('La série de Med Engine n’a pas pu être lue.')}
+ if(!b.qs.length)return toast('La série de Med Engine est vide.');
+ const L=S.live,on=L&&L.phase!=='end',can=!on||isChef()||isHost();
+ S.modalOk=async()=>{closeModal();const id=await addSerie(b);if(!id)return;if(can)startSession([id],b.dur,false);else toast('Série ajoutée à la salle.')};
+ modal(`<h3>${esc(b.title)}</h3><p class="mute">Série préparée dans Med Engine${b.theme?' · '+esc(b.theme):''}. Elle sera ajoutée à la salle${can?', et la salle d’attente s’ouvrira':''}.</p>${recap(b.qs,b.dur)}${on?`<p class="warn">${can?'Une séance est en cours : elle sera remplacée.':'Une séance est en cours : tu pourras lancer cette série après.'}</p>`:''}<div class="btns"><button class="btn" data-act="m-ok">${can?'Ouvrir la salle':'Ajouter la série'}</button><button class="btn ghost" data-act="m-close">Annuler</button></div>`)}
 async function saveBank(){
  const d=S.draft,bad=check(d);
  if(bad){toast(bad[1]);if(bad[0]>=0)document.querySelector(`[data-q="${bad[0]}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});return}
@@ -736,7 +749,7 @@ function onLive(){
 }
 function subscribe(){
  const t=setTimeout(()=>{if(!S.ready){S.slow=true;refresh()}},10000);
- const done=()=>{if(!S.ready&&S.loaded.b&&S.loaded.l&&S.loaded.h&&S.loaded.a){S.ready=true;S.slow=false;clearTimeout(t)}};
+ const done=()=>{if(!S.ready&&S.loaded.b&&S.loaded.l&&S.loaded.h&&S.loaded.a){S.ready=true;S.slow=false;clearTimeout(t);setTimeout(offerSerie)}};
  const fail=e=>{S.err=e?.code||'err';clearTimeout(t);refresh()};
  S.db.collection('banks').onSnapshot(s=>{S.banks=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(b.upd||0)-(a.upd||0));if(!s.metadata.fromCache)S.loaded.b=1;done();refresh()},fail);
  S.db.doc('live/current').onSnapshot(s=>{S.live=s.exists?s.data():null;if(!s.metadata.fromCache)S.loaded.l=1;done();onLive()},fail);
