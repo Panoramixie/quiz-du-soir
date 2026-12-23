@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<script src="config.js?v=7"></script>
-<script src="adapter.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="adapter.js?v=8"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quiz du soir</title>
-<meta name="qds-version" content="7">
+<meta name="qds-version" content="8">
 <meta name="claude:search" content="Quiz en direct entre collègues : une personne anime une série de QCM, les autres répondent depuis leur téléphone, puis voient la correction, la répartition des réponses et le classement. Questions QRU et QRM notées comme à l'EDN, séries modifiables ou collées depuis un texte, classement général des soirées. Ressemble à Wooclap ou Kahoot, aux couleurs bleu-vert avec un tracé d'ECG.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -183,6 +183,10 @@ button.opt{cursor:pointer}button.opt:disabled{cursor:default}
 .pbtn{display:flex;gap:4px;align-items:center}.pbtn .btn{min-height:40px;padding:6px 12px;font-size:15px}
 .by{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--mute);margin-bottom:6px}
 .rvl{list-style:none;padding:0;margin:0;display:grid;gap:6px}.rvl li{display:flex;gap:10px;align-items:center}.rvl .let{width:28px;height:28px;border-radius:8px;font-size:14px}.rvl li.ok .let{background:var(--ok);color:var(--on-ok)}
+.feel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;max-width:420px}.feel button{border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:6px;min-height:64px;font:15px/1.2 "Atkinson Hyperlegible",system-ui,sans-serif;cursor:pointer}.feel b{display:block;font-size:26px;line-height:1.25;font-weight:400}.feel .on{border-color:var(--sel);background:var(--soft);font-weight:700}
+.tal{white-space:nowrap;font-size:18px}.fq{display:grid;gap:8px;width:100%}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;width:100%}.nums p{color:var(--mute);font-size:15px}.nums b{display:block;font:800 26px/1.15 "Schibsted Grotesk",system-ui,sans-serif;color:var(--ink)}
+.recap{display:grid;gap:8px;width:100%}.grp{list-style:none;margin:0;padding:0;display:grid;gap:6px}.grp li{display:flex;justify-content:space-between;gap:12px}
 .hplay{display:grid;gap:6px;justify-items:start;padding:14px 16px;border-radius:14px;background:var(--soft);width:100%}
 .bign{font:800 clamp(52px,9vw,80px)/1 "Schibsted Grotesk",system-ui,sans-serif;color:var(--sel)}
 .bign span{font:700 20px/1.2 "Atkinson Hyperlegible",system-ui,sans-serif;color:var(--ink)}
@@ -294,7 +298,7 @@ const savePseudo=(n,hide)=>{S.ps[S.me]=n;S.hide[S.me]=hide;render();return write
 function nameDlg(then){
  S.modalOk=async()=>{const v=$('#nm-in').value.replace(/\s+/g,' ').trim().slice(0,30);if(!v){$('#nm-err').textContent='Écris un nom, même court.';return}
   const hide=!$('#nm-show').checked;closeModal();await savePseudo(v,hide);then?.()};
- modal(`<h3>Ton nom dans le quiz</h3><p class="mute sm">C’est ce nom que les autres verront dans la salle d’attente et, si tu le veux, sur le podium et au classement. Tu peux tout changer quand tu veux.</p><label>Nom ou pseudo<input id="nm-in" maxlength="30" autocomplete="nickname" value="${esc(S.ps[S.me]||S.names[S.me]||'')}" placeholder="Ex. Vincent, Doc Krebs…"></label><label class="inline"><input type="checkbox" id="nm-show"${S.hide[S.me]?'':' checked'}> Montrer ma note aux autres (podium et classements)</label><p class="mute sm">Si tu la masques, tu vois toujours ton score et ton rang ; les autres ne te voient pas dans les classements.</p><p class="warn" id="nm-err" role="alert"></p><div class="btns"><button class="btn" data-act="m-ok">Enregistrer</button><button class="btn ghost" data-act="m-close">Annuler</button></div>`);
+ modal(`<h3>Ton nom dans le quiz</h3><p class="mute sm">C’est ce nom que les autres verront dans la salle d’attente et, si tu le veux, sur le podium et au classement. Tu peux tout changer quand tu veux.</p><label>Nom ou pseudo<input id="nm-in" maxlength="30" autocomplete="nickname" value="${esc(S.ps[S.me]||S.names[S.me]||'')}" placeholder="Ex. Vincent, Doc Krebs…"></label><label class="inline"><input type="checkbox" id="nm-show"${S.ps[S.me]&&!S.hide[S.me]?' checked':''}> Montrer ma note aux autres (podium et classements)</label><p class="mute sm">Par défaut, toi seul·e vois ton score. Tu peux changer d’avis à tout moment.</p><p class="warn" id="nm-err" role="alert"></p><div class="btns"><button class="btn" data-act="m-ok">Enregistrer</button><button class="btn ghost" data-act="m-close">Annuler</button></div>`);
 }
 const noteLink=()=>canW()&&hasName()?`<button class="link" data-act="toggle-hide">${S.hide[S.me]?'Ta note est masquée aux autres · la montrer':'Ta note est visible par les autres · la masquer'}</button>`:'';
 function need(u){if(S.pend.has(u)||!S.user?.profiles)return;S.pend.add(u);clearTimeout(nt);nt=setTimeout(loadNames,30)}
@@ -309,9 +313,30 @@ const who=u=>esc(nm(u))+(u===S.me?' <em>(toi)</em>':'');
 /* ---------- scoring ---------- */
 function disc(q,p){const c=new Set(q.c);let d=0;for(let i=0;i<q.ch.length;i++)if(p.includes(i)!==c.has(i))d++;return d}
 function pts(q,p){if(!p||!p.length)return 0;if(q.k==='qru')return p.length===1&&q.c.includes(p[0])?1:0;const d=disc(q,p);return d===0?1:d===1?.5:d===2?.2:0}
+const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,"'").replace(/[.\s]+/g,' ').trim().replace(/^(les |le |la |l'|une |un |des )/,'');
+/* une réponse r = {p:[choix], t} ou, pour une question de cours, {p:[], x:'texte', self:true si validée par son auteur, t} */
+const val=(q,r)=>!r?0:q.k==='qroc'?(r.self||(r.x&&[q.rep,...(q.ok||[])].some(o=>nrm(o)===nrm(r.x)))?1:0):pts(q,r.p);
+const isCo=q=>q.k==='qroc'||q.o==='co',isAn=q=>q.o==='an';
+function mix(qs){const an=qs.filter(isAn).length,co=qs.filter(q=>!isAn(q)&&isCo(q)).length,x=qs.length-an-co;return[an&&`${an} QCM d’annales`,co&&`${co} question${co>1?'s':''} de cours`,x&&(an||co?`${x} autre${x>1?'s':''} QCM`:`${x} QCM`)].filter(Boolean).join(', ')}
+const mins=x=>x<60?'moins d’1 min':Math.round(x/60)+' min';
+/* durée : temps de réponse maximum (sans chrono : 1 min par QCM, 30 s par question de cours), plus 40 s ou 20 s de correction */
+function recap(qs,dur){if(!qs.length)return'';const an=qs.filter(isAn).length,co=qs.filter(q=>!isAn(q)&&isCo(q)).length,x=qs.length-an-co;let rep=0,cor=0;for(const q of qs){rep+=dur||(q.k==='qroc'?30:60);cor+=q.k==='qroc'?20:40}
+ return `<div class="recap"><h3>Récapitulatif de la séance</h3><div class="nums"><p><b>${qs.length}</b>question${qs.length>1?'s':''}</p>${an?`<p><b>${an}</b>QCM d’annales</p>`:''}${co?`<p><b>${co}</b>question${co>1?'s':''} de cours</p>`:''}${x&&(an||co)?`<p><b>${x}</b>autre${x>1?'s':''} QCM</p>`:''}<p><b>≈ ${mins(rep+cor)}</b>fin vers ${new Date(Date.now()+(rep+cor)*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</p></div><p class="mute sm">${mins(rep)} pour répondre${dur?` (${dur} s par question)`:' (sans chrono, estimé)'} et environ ${mins(cor)} de corrections.</p></div>`}
+/* difficulté ressentie : answers/<moi>.f[i] = 0, 1 ou 2 */
+const EMO=[['😌','Facile'],['🤔','Moyenne'],['🥵','Dure']];
+const tally=i=>EMO.map(([e],k)=>[e,players().filter(a=>a.f?.[i]===k).length]).filter(x=>x[1]).map(([e,n])=>`${e} ${n}`).join('  ');
+const pourNous=i=>tally(i)?`<p>Pour nous : <span class="tal">${tally(i)}</span></p>`:'';
+function feelRow(){const L=S.live,me=myAns(),q=L.qs[L.i];if(!me||(q.by&&q.by===S.me)||!(L.phase==='reveal'||me.a?.[L.i]))return'';const mine=me.f?.[L.i];
+ return `<div class="fq"><h3>Tu l’as trouvée comment ?</h3><div class="feel">${EMO.map(([e,t],k)=>`<button data-act="feel" data-i="${k}" class="${mine===k?'on':''}" aria-pressed="${mine===k}"><b>${e}</b>${t}</button>`).join('')}</div>${L.phase==='reveal'?pourNous(L.i):''}</div>`}
+const dures=np=>{const L=S.live,x=L.qs.slice(0,np).map((q,i)=>{const v=players().map(a=>a.f?.[i]).filter(k=>k!=null);return{q,i,m:v.length?v.reduce((a,b)=>a+b,0)/v.length:-1}}).filter(o=>o.m>=0).sort((a,b)=>b.m-a.m);return x.length?`<h3 class="mt">Les questions, pour nous</h3><p class="mute sm">La plus dure en premier.</p><ul class="grp" style="margin:8px 0 22px">${x.map(({q,i})=>`<li><span>Q${i+1}. ${esc(q.k==='qroc'?q.q:q.ch[q.c[0]]||q.q)}</span><span class="tal">${tally(i)}</span></li>`).join('')}</ul>`:''};
+/* réponses écrites du groupe, sans les noms */
+function groupe(q){const L=S.live,m={};for(const a of players()){if(a.u===q.by)continue;const r=a.a?.[L.i],v=r?.x||'pas de réponse',k=nrm(v);(m[k]??={v,n:0,ok:0}).n++;if(val(q,r))m[k].ok=1}return Object.values(m).sort((a,b)=>b.n-a.n).map(o=>`<li><span>${esc(o.v)}${o.n>1?` × ${o.n}`:''}</span><b class="${o.ok?'good':'bad'}">${o.ok?'juste':'faux'}</b></li>`).join('')}
+const repBox=q=>`<div class="corr" style="margin:0"><h3>Réponse attendue</h3><p class="res good">${esc(q.rep)}</p></div>`;
+const qrocRev=q=>`${repBox(q)}<div class="fq"><h3>Réponses du groupe, sans les noms</h3><ul class="grp">${groupe(q)}</ul></div>`;
+const rang=(p,n)=>n<2?'seul score affiché':`${p+1}<sup>${p?'e':'er'}</sup> des ${n} scores affichés`;
 function results(n){
  const L=S.live;if(!L)return[];
- return players().map(a=>{let s=0,t=0,ok=0;for(let i=0;i<n;i++){const r=a.a?.[i];if(r){const v=pts(L.qs[i],r.p);s+=v;t+=r.t||0;if(v===1)ok++}}return{u:a.u,s,t,ok}}).sort((x,y)=>y.s-x.s||x.t-y.t);
+ return players().map(a=>{let s=0,t=0,ok=0;for(let i=0;i<n;i++){const r=a.a?.[i];if(r){const v=val(L.qs[i],r);s+=v;t+=r.t||0;if(v===1)ok++}}return{u:a.u,s,t,ok}}).sort((x,y)=>y.s-x.s||x.t-y.t);
 }
 function rankData(range){
  const since=range==='week'?Date.now()-7*864e5:range==='month'?Date.now()-30*864e5:0,m={};
@@ -359,7 +384,7 @@ function banksHtml(){
  const list=S.theme&&th.includes(S.theme)?S.banks.filter(b=>b.theme===S.theme):S.banks;
  const tabs=th.length>1?`<div class="tabs scroll"><button class="tab${!S.theme||!th.includes(S.theme)?' on':''}" data-act="theme" data-k="">Toutes</button>${th.map(t=>`<button class="tab${S.theme===t?' on':''}" data-act="theme" data-k="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:'';
  return `${tabs?`<div class="mt0" style="margin-bottom:16px;overflow-x:auto">${tabs}</div>`:''}<div class="grid">${list.map(b=>{const last=S.hist.find(h=>h.bankId===b.id||(h.bankIds||[]).includes(b.id)),qs=b.qs||[],n=qs.length,m=qs.filter(q=>q.k==='qrm').length;
-  return `<article class="bk">${b.theme?`<p class="chip">${esc(b.theme)}</p>`:''}<h3>${esc(b.title||'Sans titre')}</h3><p class="mute sm">${pl2(n,'question')} · ${n-m} QRU, ${m} QRM</p><p class="mute sm">${b.by?`Par ${esc(nm(b.by))} · `:''}${last?`jouée le ${esc(day(last.at))}`:'jamais jouée'}</p>${canW()?`<div class="btns"><button class="btn" data-act="launch" data-id="${esc(b.id)}">Lancer</button><button class="btn ghost" data-act="edit" data-id="${esc(b.id)}">Modifier</button></div>`:''}</article>`}).join('')}</div>`;
+  return `<article class="bk">${b.theme?`<p class="chip">${esc(b.theme)}</p>`:''}<h3>${esc(b.title||'Sans titre')}</h3><p class="mute sm">${pl2(n,'question')} : ${mix(qs)}</p><p class="mute sm">${b.by?`Par ${esc(nm(b.by))} · `:''}${last?`jouée le ${esc(day(last.at))}`:'jamais jouée'}</p>${canW()?`<div class="btns"><button class="btn" data-act="launch" data-id="${esc(b.id)}">Lancer</button><button class="btn ghost" data-act="edit" data-id="${esc(b.id)}">Modifier</button></div>`:''}</article>`}).join('')}</div>`;
 }
 function rankHtml(){
  const all=rankData(S.range),r=all.filter(x=>shown(x.u)),hid=all.length-r.length,max=Math.max(1,...r.map(x=>x.s));
@@ -377,13 +402,13 @@ function renderHome(){
  main.innerHTML=`<section class="band hero"><svg class="ecg" viewBox="0 0 1200 160" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="${ECG}"/></svg>
  <div class="wrap hgrid"><div><h1>Quiz du soir</h1><p class="lede">Une personne anime, les autres répondent depuis leur téléphone. QRU et QRM notées comme à l’EDN.</p>
  <ol class="how"><li><span><b>Prépare</b> une série : écris tes questions ou colle celles de Claude.</span></li><li><span><b>Lance</b> la série : une salle d’attente s’ouvre.</span></li><li><span><b>Réponds</b> et compare : correction, répartition des réponses et classement.</span></li></ol>${roNote()}</div>${heroCard()}</div></section>
- <section class="band"><div class="wrap"><div class="shead"><h2>Séries de questions</h2>${canW()?`<div class="btns" style="margin:0"><button class="btn ghost" data-act="open-session">Séance ouverte</button>${S.banks.length?`<button class="btn" data-act="new">Nouvelle série</button>`:''}</div>`:''}</div>${banksHtml()}</div></section>
+ <section class="band"><div class="wrap"><div class="shead"><h2>Séries de questions</h2>${canW()?`<div class="btns" style="margin:0"><button class="btn ghost" data-act="open-session">Séance ouverte</button><button class="btn ghost" data-act="import-me">Importer de Med Engine</button>${S.banks.length?`<button class="btn" data-act="new">Nouvelle série</button>`:''}</div>`:''}</div>${banksHtml()}</div></section>
  <section class="band alt"><div class="wrap two"><div>${rankHtml()}</div><div>${histHtml()}</div></div></section>
  ${window.QDS_SITE?siteBand():''}${S.owner&&!window.QDS_SITE?`<section class="band"><div class="wrap"><h2>Inviter les collègues</h2><ol class="steps"><li>Appuie sur <b>Partager</b>, en haut de la page.</li><li>Ajoute l’adresse e-mail de chaque collègue avec le rôle <b>Éditeur</b> : c’est ce rôle qui permet de répondre et d’animer.</li><li>Chacun ouvre le lien avec son compte Claude. Ce message n’est visible que par toi.</li></ol></div></section>`:''}`;
 }
 
 /* ---------- live ---------- */
-function qHead(q){const au=q.by||q.from;return `${au?`<p class="by">${av(au)} Question de ${esc(nm(au))}</p>`:''}<p class="qtype">${q.t?esc(q.t)+' · ':''}${q.k==='qrm'?'QRM · plusieurs réponses possibles':'QRU · une seule réponse'}</p><h2 class="qtext">${esc(q.q)}</h2>${q.img?`<figure class="qimg"><img ${imgSrc(q.img)} alt="Image de la question"></figure>`:''}`}
+function qHead(q){const au=q.by||q.from;return `${au?`<p class="by">${av(au)} Question de ${esc(nm(au))}</p>`:''}<p class="qtype">${q.t?esc(q.t)+' · ':''}${isAn(q)?'Annales · ':''}${q.k==='qroc'?'Question de cours · réponse courte':q.k==='qrm'?'QRM · plusieurs réponses possibles':'QRU · une seule réponse'}</p><h2 class="qtext">${esc(q.q)}</h2>${q.img?`<figure class="qimg"><img ${imgSrc(q.img)} alt="Image de la question"></figure>`:''}`}
 function dist(q){const L=S.live,ps=players().filter(a=>a.a?.[L.i]&&a.u!==q.by),n=ps.length;return q.ch.map((_,j)=>n?Math.round(100*ps.filter(a=>a.a[L.i].p?.includes(j)).length/n):0)}
 const figsHtml=q=>(q.fig||[]).length?`<div class="figs">${q.fig.map(f=>`<figure><button class="zoom" data-act="zoom" data-cap="${esc(f.cap||'')}" aria-label="Agrandir l’image"><img ${imgSrc(f.a)} alt="${esc(f.cap||'Figure de la correction')}" loading="lazy"></button>${f.cap?`<figcaption>${esc(f.cap)}</figcaption>`:''}</figure>`).join('')}</div>`:'';
 const corr=q=>q.ex||(q.fig||[]).length?`<div class="corr"><h3>Correction</h3>${q.ex?`<p>${esc(q.ex)}</p>`:''}${figsHtml(q)}</div>`:'';
@@ -423,17 +448,17 @@ function lobby(){
  const L=S.live,ps=players(),mine=!!myAns();
  const chips=ps.length?`<ul class="chips">${ps.map(a=>`<li>${av(a.u)}${who(a.u)}</li>`).join('')}</ul>`:`<p class="mute">Personne pour l’instant.</p>`;
  if(hostView())return `<div class="lob"><h2>Salle d’attente</h2><p class="bign">${ps.length} <span>${ps.length>1?'personnes prêtes':'personne prête'}</span></p>${chips}<p class="mute">Tes collègues ouvrent cette page et appuient sur Rejoindre. ${L.open?'Séance ouverte : chacun propose ses questions, et tu choisis lesquelles poser.':pl2(L.qs.length,'question')+'.'} ${L.dur?`${L.dur} s par question`:'Sans chrono'}.${L.open&&L.qs.length?` ${pl2(L.qs.length,'question')} prête${L.qs.length>1?'s':''}.`:''}</p>
-  <div class="hplay">${mine?`<p><b>Tu réponds aussi</b>, sur cet écran, comme les autres : la réponse reste cachée jusqu’à la correction.</p><button class="link" data-act="host-play">Seulement animer, sans répondre</button>${noteLink()}`:`<p class="mute sm">Tu animes sans répondre.</p><button class="btn" data-act="host-play">Je réponds aussi</button>`}</div>
+  ${recap(L.qs,L.dur)}<div class="hplay">${mine?`<p><b>Tu réponds aussi</b>, sur cet écran, comme les autres : la réponse reste cachée jusqu’à la correction.</p><button class="link" data-act="host-play">Seulement animer, sans répondre</button>${noteLink()}`:`<p class="mute sm">Tu animes sans répondre.</p><button class="btn" data-act="host-play">Je réponds aussi</button>`}</div>
   <div class="btns"><button class="btn big" data-act="go"${L.qs.length?'':' disabled'}>${L.qs.length?'Commencer':'En attente d’une première question'}</button><button class="btn ghost" data-act="close">Annuler la séance</button></div>${propsBox()}</div>`;
- return `<div class="lob"><h2>${mine?'Tu es inscrit·e':'Salle d’attente'}</h2><p class="mute">${mine?`La première question arrive dès que ${esc(nm(L.host))} lance la séance.`:'La séance va bientôt commencer.'}</p>${!mine&&canW()?`<button class="btn big" data-act="join">Rejoindre</button>`:''}${mine?`<button class="link" data-act="name">Changer mon nom (${esc(nm(S.me))})</button>${noteLink()}`:''}${roNote()}${L.open?`<p class="hint">Séance ouverte : propose tes questions avec le bouton « Proposer une question », en haut.</p>`:''}${myPropsNote()}<h3 class="mt">Déjà là</h3>${chips}</div>`;
+ return `<div class="lob"><h2>${mine?'Tu es inscrit·e':'Salle d’attente'}</h2><p class="mute">${mine?`La première question arrive dès que ${esc(nm(L.host))} lance la séance.`:'La séance va bientôt commencer.'}</p>${recap(L.qs,L.dur)}${!mine&&canW()?`<button class="btn big" data-act="join">Rejoindre</button>`:''}${mine?`<button class="link" data-act="name">Changer mon nom (${esc(nm(S.me))})</button>${noteLink()}`:''}${roNote()}${L.open?`<p class="hint">Séance ouverte : propose tes questions avec le bouton « Proposer une question », en haut.</p>`:''}${myPropsNote()}<h3 class="mt">Déjà là</h3>${chips}</div>`;
 }
 function hostQ(){
  const L=S.live,q=L.qs[L.i],rev=L.phase==='reveal',ps=players().filter(a=>a.u!==q.by),done=ps.filter(a=>a.a?.[L.i]),d=rev?dist(q):null,hp=hostPlays(),show=rev||(S.peek&&!hp),last=L.i+1>=L.qs.length;
  const opts=q.ch.map((c,j)=>`<li class="opt${show&&q.c.includes(j)?' ok':''}"${rev?` style="--p:${d[j]}%"`:''}><span class="let">${LET[j]}</span><span class="otx">${esc(c)}</span>${rev?`<span class="pc">${d[j]} %</span>`:''}</li>`).join('');
  const ab=hp?ansBlock(q):null;
- const side=rev?`<h3>Classement provisoire</h3>${rankList(results(L.i+1).filter(r=>shown(r.u)).slice(0,8),L.i+1)}${last&&L.open?`<p class="mute">Plus de question en attente : pose une question proposée ci-dessous, ou termine la séance.</p>`:`<button class="btn big" data-act="next">${last?'Voir le classement final':'Question suivante'}</button>`}`
+ const side=rev?`<h3>Scores affichés</h3>${rankList(results(L.i+1).filter(r=>!S.hide[r.u]).slice(0,8),L.i+1)}${last&&L.open?`<p class="mute">Plus de question en attente : pose une question proposée ci-dessous, ou termine la séance.</p>`:`<button class="btn big" data-act="next">${last?'Voir le classement final':'Question suivante'}</button>`}`
   :`<p class="cnt"><b>${done.length}</b> / ${ps.length} ont répondu</p>${L.dur?`<p class="tt" id="ttx"></p>`:''}<button class="btn big${ps.length&&done.length===ps.length?' pulse':''}" data-act="reveal">Révéler la réponse</button>${hp?'':`<button class="link" data-act="peek">${S.peek?'Masquer':'Voir'} la réponse (pour toi seulement)</button>`}${ps.length?`<ul class="who">${ps.map(a=>`<li class="${a.a?.[L.i]?'y':''}">${av(a.u)}${esc(nm(a.u))}</li>`).join('')}</ul>`:''}`;
- return `<div class="qgrid"><div>${qHead(q)}${hp?`<div class="opts play">${ab.opts}</div><div class="foot">${ab.foot}</div>`:`<ol class="opts">${opts}</ol>`}${rev?corr(q):''}</div><aside class="side">${hp?'':`<button class="btn ghost" data-act="host-play">Je réponds aussi</button>`}${side}${propsBox()}<button class="link danger" data-act="end">Terminer la séance maintenant</button></aside></div>`;
+ return `<div class="qgrid"><div>${qHead(q)}${hp?`<div class="opts play">${ab.opts}</div><div class="foot">${ab.foot}</div>`:q.k==='qroc'?(rev?`<div class="opts">${qrocRev(q)}</div>`:show?repBox(q):''):`<ol class="opts">${opts}</ol>`}${rev?(hp?'':pourNous(L.i))+corr(q):''}</div><aside class="side">${hp?'':`<button class="btn ghost" data-act="host-play">Je réponds aussi</button>`}${side}${propsBox()}<button class="link danger" data-act="end">Terminer la séance maintenant</button></aside></div>`;
 }
 function playQ(){
  const L=S.live,q=L.qs[L.i],rev=L.phase==='reveal',{opts,foot}=ansBlock(q);
@@ -441,38 +466,43 @@ function playQ(){
 }
 function ansBlock(q){
  const L=S.live,rev=L.phase==='reveal',me=myAns(),mine=me?.a?.[L.i],can=canAns(),d=rev?dist(q):null;
- const picks=rev?(mine?.p||[]):S.loc.picks;
- const opts=q.ch.map((c,j)=>{const on=picks.includes(j),ok=q.c.includes(j);let cl='opt';if(rev){if(ok)cl+=' ok';else if(on)cl+=' ko'}else if(on)cl+=' on';
+ const picks=rev?(mine?.p||[]):S.loc.picks,co=q.k==='qroc';
+ const opts=co?(rev?qrocRev(q):can?`<label>Ta réponse<input id="qr-in" maxlength="200" autocomplete="off" autocapitalize="off" enterkeyhint="send" value="${esc(S.loc.txt||'')}" placeholder="Écris ta réponse"></label>`:mine?`<p class="state">Ta réponse : ${esc(mine.x)}</p>`:''):q.ch.map((c,j)=>{const on=picks.includes(j),ok=q.c.includes(j);let cl='opt';if(rev){if(ok)cl+=' ok';else if(on)cl+=' ko'}else if(on)cl+=' on';
   return `<button class="${cl}" data-act="pick" data-i="${j}"${rev?` style="--p:${d[j]}%"`:''}${can?'':' disabled'} aria-pressed="${on}"><span class="let">${LET[j]}</span><span class="otx">${esc(c)}</span>${rev?`<span class="pc">${on?'ton choix · ':''}${d[j]} %</span>`:''}</button>`}).join('');
  let foot='';
  if(!rev){
   if(q.by&&q.by===S.me)foot=`<p class="state">C’est ta question : les autres répondent.</p>`;
   else if(!canW())foot=`<p class="state">Tu regardes la séance.</p>${roNote()}`;
   else if(!can)foot=`<p class="state">${mine?'Temps écoulé · réponse enregistrée':'Temps écoulé'}</p>`;
-  else if(q.k==='qrm')foot=`<button class="btn big" data-act="send"${S.loc.picks.length?'':' disabled'}>${mine?(S.loc.dirty?'Valider à nouveau':'Réponse envoyée ✓'):'Valider'}</button>${mine&&!S.loc.dirty?'<p class="mute sm">Tu peux changer jusqu’à la correction.</p>':''}`;
+  else if(q.k!=='qru')foot=`<button class="btn big" data-act="send"${(co?(S.loc.txt||'').trim():S.loc.picks.length)?'':' disabled'}>${mine?(S.loc.dirty?'Valider à nouveau':'Réponse envoyée ✓'):'Valider'}</button>${mine&&!S.loc.dirty?'<p class="mute sm">Tu peux changer jusqu’à la correction.</p>':''}`;
   else foot=`<p class="state">${mine?'Réponse envoyée ✓ · tu peux changer jusqu’à la correction':'Touche ta réponse'}</p>`;
  }else{
-  const v=mine?pts(q,mine.p):0,dd=mine?disc(q,mine.p):0;
+  const v=val(q,mine),dd=mine?disc(q,mine.p||[]):0;
   const msg=q.by&&q.by===S.me?'Ta question · pas de point pour toi':!mine?'Pas de réponse · 0 point':v===1?'Parfait · +1 point':q.k==='qrm'&&v>0?`${pl2(dd,'discordance')} · +${fmt(v)} point`:'Raté · 0 point';
-  const rs=results(L.i+1),pos=rs.findIndex(r=>r.u===S.me);
-  foot=`${canW()?`<p class="res ${v===1?'good':v>0?'mid':'bad'}">${esc(msg)}</p>`:''}${pos>=0?`<p class="mute">Tu es ${pos+1}<sup>${pos?'e':'er'}</sup> sur ${rs.length} · ${fmt(rs[pos].s)} pts${S.hide[S.me]?' · ta note est masquée aux autres':''}</p>`:''}`;
+  const all=results(L.i+1),mt=all.find(r=>r.u===S.me),vis=all.filter(r=>!S.hide[r.u]),pos=vis.findIndex(r=>r.u===S.me);
+  foot=`${canW()?`<p class="res ${v===1?'good':v>0?'mid':'bad'}">${esc(msg)}</p>`:''}${co&&mine&&!v?`<button class="btn ghost" data-act="self">Ma réponse était bonne</button>`:''}${mt?`<p class="mute">Ton score : ${fmt(mt.s)} / ${L.i+1}${pos>=0?` · ${rang(pos,vis.length)}`:' · toi seul·e le vois'}</p>`:''}`;
  }
+ foot+=feelRow();
  return {opts,foot};
 }
 function endView(){
- const L=S.live,np=L.np??L.qs.length,all=results(np),rs=all.filter(r=>shown(r.u)),hid=all.length-rs.length,me=myAns(),mpos=all.findIndex(r=>r.u===S.me);
+ const L=S.live,np=L.np??L.qs.length,all=results(np),rs=all.filter(r=>!S.hide[r.u]),hid=all.length-rs.length,me=myAns(),mpos=all.findIndex(r=>r.u===S.me),vpos=S.hide[S.me]?-1:rs.findIndex(r=>r.u===S.me);
+ const part=f=>{const x=L.qs.slice(0,np).map((q,i)=>[q,i]).filter(([q])=>f(q));return x.length?[x.reduce((s,[q,i])=>s+val(q,me?.a?.[i]),0),x.length]:null},pa=part(isAn),pc=part(q=>!isAn(q)&&isCo(q)),bil=me&&np?`<div class="nums mt"><p><b>${fmt(all[mpos]?.s)} / ${np}</b>ton score</p>${pa?`<p><b>${fmt(pa[0])} / ${pa[1]}</b>QCM d’annales</p>`:''}${pc?`<p><b>${fmt(pc[0])} / ${pc[1]}</b>question${pc[1]>1?'s':''} de cours</p>`:''}<p><b>${mins(((L.t1||0)-(L.t0||0))/1000)}</b>de jeu</p></div>`:'';
  const pod=[[rs[1],2],[rs[0],1],[rs[2],3]].map(([r,k])=>r?`<div class="pod p${k}">${av(r.u)}<b>${esc(nm(r.u))}</b><span class="sm">${fmt(r.s)} pts</span><i>${k}</i></div>`:'<div></div>').join('');
- const review=L.qs.slice(0,np).map((q,i)=>{const p=me?.a?.[i]?.p,v=p?pts(q,p):null;
-  return `<details class="rv"><summary><span>Q${i+1}. ${esc(q.q)}</span>${v===null?'':`<b class="${v===1?'good':v>0?'mid':'bad'}">${fmt(v)}</b>`}</summary><ul>${q.ch.map((c,j)=>`<li class="${q.c.includes(j)?'ok':''}"><span class="let">${LET[j]}</span><span>${esc(c)}${p?.includes(j)?' <em>· ton choix</em>':''}</span></li>`).join('')}</ul>${q.ex?`<p>${esc(q.ex)}</p>`:''}${figsHtml(q)}</details>`}).join('');
- return `<div class="end"><h2>Résultats</h2>${mpos>=0?`<p class="mute">Ton résultat : ${fmt(all[mpos].s)} / ${np} · ${mpos+1}<sup>${mpos?'e':'er'}</sup> sur ${all.length}${S.hide[S.me]?' · masqué aux autres':''}</p>${noteLink()}`:''}${rs.length?`<div class="podium">${pod}</div>${rankList(rs,np)}`:`<p class="empty mt">${all.length?'Personne n’a choisi de montrer sa note.':'Personne n’a répondu.'}</p>`}${hid?`<p class="mute sm">${hid>1?`${hid} personnes ont`:'1 personne a'} choisi de masquer sa note.</p>`:''}<h3 class="mt">Revoir les questions</h3>${review||'<p class="empty">Aucune question jouée.</p>'}<div class="btns mt">${canW()&&L.qs.some(q=>q.by)&&S.savedSid!==L.sid?`<button class="btn ghost" data-act="save-room">Garder les questions posées dans une série</button>`:''}${canW()?`<button class="btn" data-act="close">Fermer la séance</button>`:''}<button class="btn ghost" data-act="home">Accueil</button></div></div>`;
+ const review=L.qs.slice(0,np).map((q,i)=>{const r=me?.a?.[i],p=r?.p,v=r?val(q,r):null;
+  return `<details class="rv"><summary><span>Q${i+1}. ${esc(q.q)}</span>${v===null?'':`<b class="${v===1?'good':v>0?'mid':'bad'}">${fmt(v)}</b>`}</summary><ul>${q.k==='qroc'?`<li class="ok"><span>${esc(q.rep)}</span></li>${r?`<li><span>${esc(r.x)} <em>· ta réponse</em></span></li>`:''}`:q.ch.map((c,j)=>`<li class="${q.c.includes(j)?'ok':''}"><span class="let">${LET[j]}</span><span>${esc(c)}${p?.includes(j)?' <em>· ton choix</em>':''}</span></li>`).join('')}</ul>${q.ex?`<p>${esc(q.ex)}</p>`:''}${figsHtml(q)}</details>`}).join('');
+ return `<div class="end"><h2>Résultats</h2>${mpos>=0?`${bil}<p class="mute mt">${vpos>=0?rs.length<2?'Tu es la seule personne à montrer son score.':`Tu es ${rang(vpos,rs.length)}.`:'Toi seul·e vois ton score.'}</p>${noteLink()}`:''}${rs.length?`<div class="podium">${pod}</div>${rankList(rs,np)}`:`<p class="empty mt">${all.length?'Personne n’a choisi de montrer sa note.':'Personne n’a répondu.'}</p>`}${hid?`<p class="mute sm">${hid>1?`${hid} personnes ont`:'1 personne a'} choisi de masquer sa note.</p>`:''}${dures(np)}<h3 class="mt">Revoir les questions</h3>${review||'<p class="empty">Aucune question jouée.</p>'}<div class="btns mt">${canW()&&L.qs.some(q=>q.by)&&S.savedSid!==L.sid?`<button class="btn ghost" data-act="save-room">Garder les questions posées dans une série</button>`:''}${canW()?`<button class="btn" data-act="close">Fermer la séance</button>`:''}<button class="btn ghost" data-act="home">Accueil</button></div></div>`;
 }
 function renderLive(){
+ const key=S.live.sid+':'+S.live.i+':'+S.live.phase,keep=document.activeElement?.id==='qr-in'&&S.lkey===key&&S.live.phase==='question'&&canAns();S.lkey=key;
  const L=S.live,h=hostView(),inQ=L.phase==='question'||L.phase==='reveal';
  const body=L.phase==='lobby'?lobby():L.phase==='end'?endView():h?hostQ():playQ();
- main.innerHTML=`<section class="band lhead"><div class="wrap lrow"><div><p class="kick">${esc(L.theme||'Séance en cours')}</p><h1 class="lt">${esc(L.title)}</h1></div><div class="lmeta">${inQ?`<span><b>${L.i+1}</b> / ${L.qs.length}</span>`:''}<span>${h?'Tu animes':isHost()?'Tu animes · ici tu réponds':'Animé par '+esc(nm(L.host))}</span>${isHost()&&!h&&L.phase!=='end'?`<button class="btn ghost" data-act="host-here">Animer ici</button>`:''}${isHost()&&L.phase!=='end'?`<button class="btn ghost" data-act="give">Donner la main</button>`:''}${!isHost()&&L.phase!=='end'&&canW()&&isChef()?`<button class="btn ghost" data-act="take">Reprendre la main</button>`:''}${L.phase!=='end'&&canW()?`<button class="btn ghost" data-act="propose">Proposer une question</button>`:''}<button class="btn ghost" data-act="home">Accueil</button></div></div>${L.phase==='question'&&L.dur?`<div class="tline"><i id="tbar"></i></div>`:''}</section><section class="band"><div class="wrap">${body}</div></section>`;
+ const html=`<section class="band lhead"><div class="wrap lrow"><div><p class="kick">${esc(L.theme||'Séance en cours')}</p><h1 class="lt">${esc(L.title)}</h1></div><div class="lmeta">${inQ?`<span><b>${L.i+1}</b> / ${L.qs.length}</span>`:''}<span>${h?'Tu animes':isHost()?'Tu animes · ici tu réponds':'Animé par '+esc(nm(L.host))}</span>${isHost()&&!h&&L.phase!=='end'?`<button class="btn ghost" data-act="host-here">Animer ici</button>`:''}${isHost()&&L.phase!=='end'?`<button class="btn ghost" data-act="give">Donner la main</button>`:''}${!isHost()&&L.phase!=='end'&&canW()&&isChef()?`<button class="btn ghost" data-act="take">Reprendre la main</button>`:''}${L.phase!=='end'&&canW()?`<button class="btn ghost" data-act="propose">Proposer une question</button>`:''}<button class="btn ghost" data-act="home">Accueil</button></div></div>${L.phase==='question'&&L.dur?`<div class="tline"><i id="tbar"></i></div>`:''}</section><section class="band"><div class="wrap">${body}</div></section>`;
+ if(keep){const t=document.createElement('template');t.innerHTML=html;for(const c of['.side','.foot']){const o=main.querySelector(c),n=t.content.querySelector(c);if(o&&n&&o.outerHTML!==n.outerHTML)o.replaceWith(n)}}else main.innerHTML=html;
  tick();
 }
 function tick(){
+ if(S.loc.dirty&&canAns()&&remain()!==null&&remain()<1)submit();
  const r=remain(),bar=$('#tbar'),tx=$('#ttx');
  if(r!==null){if(bar)bar.style.width=(100*r/S.live.dur)+'%';if(tx)tx.textContent=r>0?Math.ceil(r)+' s':'Temps écoulé'}
  if(r===0){
@@ -497,7 +527,7 @@ async function startSession(ids,dur,mix){
   const seat=()=>write(myPath(),r=>r.set({u:S.me,sid:L.sid,at:Date.now(),a:{}}));
   if(hasName())seat();else nameDlg(seat)}
 }
-function hostGo(){if(!S.live?.qs?.length)return toast('Aucune question pour l’instant : pose une question proposée.');upd({phase:'question',i:0,qAt:Date.now()})}
+function hostGo(){if(!S.live?.qs?.length)return toast('Aucune question pour l’instant : pose une question proposée.');upd({phase:'question',i:0,qAt:Date.now(),t0:Date.now()})}
 function hostReveal(){if(S.live?.phase==='question')upd({phase:'reveal'})}
 function hostNext(){const L=S.live;if(!L)return;if(L.i+1<L.qs.length)upd({phase:'question',i:L.i+1,qAt:Date.now()});else hostEnd()}
 async function hostEnd(){
@@ -505,7 +535,7 @@ async function hostEnd(){
  const np=L.phase==='lobby'?0:L.phase==='reveal'?L.i+1:L.i;
  const res=results(np).map(r=>({u:r.u,s:Math.round(r.s*10)/10,t:Math.round(r.t*10)/10,ok:r.ok}));
  if(np&&res.length)await write('history/'+seg(L.sid),r=>r.set({sid:L.sid,at:Date.now(),title:L.title,theme:L.theme||'',bankId:L.bankId||'',bankIds:L.bankIds||[],host:L.host,n:np,res}));
- upd({phase:'end',np});
+ upd({phase:'end',np,t1:Date.now()});
 }
 async function closeLive(){if(await write('live/current',r=>r.delete())){S.view='home';render();scrollTo(0,0)}}
 async function join(){
@@ -519,30 +549,33 @@ function pick(j){
  if(q.k==='qru'){S.loc.picks=[j];submit()}
  else{const p=S.loc.picks;S.loc.picks=p.includes(j)?p.filter(x=>x!==j):[...p,j];S.loc.dirty=true;render()}
 }
-async function submit(){
- const L=S.live;if(!canAns()||!S.loc.picks.length)return;
- const me=myAns(),a={...(me?.a||{})};
- a[L.i]={p:[...S.loc.picks].sort((x,y)=>x-y),t:Math.round((Date.now()-S.loc.base)/100)/10};
+async function submit(late){
+ const L=S.live,me=myAns();if(!L||(late===true?!me:!canAns()))return;
+ const q=L.qs[L.i],x=(S.loc.txt||'').trim(),co=q.k==='qroc';if(co?!x:!S.loc.picks.length)return;
+ const a={...(me?.a||{})};
+ a[L.i]={p:co?[]:[...S.loc.picks].sort((x,y)=>x-y),...(co?{x:x.slice(0,200)}:{}),t:Math.round((Date.now()-S.loc.base)/100)/10};
  S.loc.dirty=false;
- await write(myPath(),r=>r.set({u:S.me,sid:L.sid,at:me?.at||Date.now(),a}));
+ await write(myPath(),r=>r.set({u:S.me,sid:L.sid,at:me?.at||Date.now(),a,f:me?.f||{}}));
  render();
 }
+const feel=k=>{if(myAns())write(myPath(),r=>r.update({['f.'+S.live.i]:k}))};
+const selfOk=()=>{if(myAns()?.a?.[S.live.i])write(myPath(),r=>r.update({[`a.${S.live.i}.self`]:true}))};
 
 /* ---------- editor ---------- */
 const blankQ=()=>({id:rid(),k:'qru',q:'',ch:['','','','',''],c:[],ex:'',img:null});
 function openEdit(id){
  const b=id&&S.banks.find(x=>x.id===id);
- S.draft=b?{id:b.id,title:b.title||'',theme:b.theme||'',by:b.by||S.me,at:b.at||Date.now(),qs:bankQs(b).map(q=>({id:q.id||rid(),k:q.k==='qrm'?'qrm':'qru',q:q.q||'',ch:[...(q.ch||[])],c:[...(q.c||[])],ex:q.ex||'',img:q.img||null,fig:clone(q.fig||[])}))}:{id:null,title:'',theme:'',by:S.me,at:Date.now(),qs:[blankQ()]};
+ S.draft=b?{id:b.id,title:b.title||'',theme:b.theme||'',by:b.by||S.me,at:b.at||Date.now(),qs:bankQs(b).map(q=>({id:q.id||rid(),k:['qrm','qroc'].includes(q.k)?q.k:'qru',o:q.o||'',rep:q.rep||'',ok:[...(q.ok||[])],q:q.q||'',ch:[...(q.ch||[])],c:[...(q.c||[])],ex:q.ex||'',img:q.img||null,fig:clone(q.fig||[])}))}:{id:null,title:'',theme:'',by:S.me,at:Date.now(),qs:[blankQ()]};
  S.dirty=false;S.view='edit';render();scrollTo(0,0);
 }
 function qCard(q,i,n){
  return `<article class="qc" data-q="${i}"><header><b>Question ${i+1}</b>
- <select id="k-${esc(q.id)}" data-f="k" aria-label="Type de question"><option value="qru"${q.k==='qru'?' selected':''}>QRU · une seule bonne réponse</option><option value="qrm"${q.k==='qrm'?' selected':''}>QRM · plusieurs possibles</option></select>
+ <select id="k-${esc(q.id)}" data-f="k" aria-label="Type de question"><option value="qru"${q.k==='qru'?' selected':''}>QRU · une seule bonne réponse</option><option value="qrm"${q.k==='qrm'?' selected':''}>QRM · plusieurs possibles</option><option value="qroc"${q.k==='qroc'?' selected':''}>Question de cours · réponse courte</option></select>
  <span class="tools"><button class="ico" data-act="up" aria-label="Monter"${i?'':' disabled'}>${ic('up')}</button><button class="ico" data-act="down" aria-label="Descendre"${i<n-1?'':' disabled'}>${ic('down')}</button><button class="ico" data-act="dup" aria-label="Dupliquer">${ic('copy')}</button><button class="ico" data-act="del-q" aria-label="Supprimer la question">${ic('trash')}</button></span></header>
  <label for="q-${esc(q.id)}">Énoncé</label><textarea id="q-${esc(q.id)}" data-f="q" rows="3" style="margin-top:-8px">${esc(q.q)}</textarea>
  ${q.img?`<figure class="qimg"><img ${imgSrc(q.img)} alt="Image de la question"><button class="link danger" data-act="img-del">Retirer l’image</button></figure>`:S.assets?`<label class="up">Ajouter une image (ECG, radio, lame…)<input type="file" accept="image/*" data-f="img" hidden></label>`:''}
- <div class="chs"><p class="hint">Coche les bonnes réponses.</p>${q.ch.map((c,j)=>`<div class="chr"><label class="ck"><input type="checkbox" id="c-${esc(q.id)}-${j}" data-f="c" data-i="${j}"${q.c.includes(j)?' checked':''} aria-label="${LET[j]} est une bonne réponse"><span>${LET[j]}</span></label><input id="ch-${esc(q.id)}-${j}" data-f="ch" data-i="${j}" value="${esc(c)}" placeholder="Proposition ${LET[j]}" aria-label="Proposition ${LET[j]}"><button class="ico" data-act="del-ch" data-i="${j}" aria-label="Retirer la proposition ${LET[j]}"${q.ch.length<=2?' disabled':''}>${ic('x')}</button></div>`).join('')}</div>
- ${q.ch.length<8?`<button class="link" data-act="add-ch">Ajouter une proposition</button>`:''}
+ ${q.k==='qroc'?`<label>Réponse attendue<input id="rp-${esc(q.id)}" data-f="rep" value="${esc(q.rep||'')}"></label><label>Autres réponses acceptées, une par ligne<textarea id="ok-${esc(q.id)}" data-f="ok" rows="3">${esc((q.ok||[]).join('\n'))}</textarea></label>`:`<div class="chs"><p class="hint">Coche les bonnes réponses.</p>${q.ch.map((c,j)=>`<div class="chr"><label class="ck"><input type="checkbox" id="c-${esc(q.id)}-${j}" data-f="c" data-i="${j}"${q.c.includes(j)?' checked':''} aria-label="${LET[j]} est une bonne réponse"><span>${LET[j]}</span></label><input id="ch-${esc(q.id)}-${j}" data-f="ch" data-i="${j}" value="${esc(c)}" placeholder="Proposition ${LET[j]}" aria-label="Proposition ${LET[j]}"><button class="ico" data-act="del-ch" data-i="${j}" aria-label="Retirer la proposition ${LET[j]}"${q.ch.length<=2?' disabled':''}>${ic('x')}</button></div>`).join('')}</div>
+ ${q.ch.length<8?`<button class="link" data-act="add-ch">Ajouter une proposition</button>`:''}`}
  <label>Correction<textarea id="x-${esc(q.id)}" data-f="ex" rows="2" placeholder="Explication affichée après la réponse">${esc(q.ex)}</textarea></label>
  <div class="efigs">${(q.fig||[]).map((f,j)=>`<div class="efig"><img ${imgSrc(f.a)} alt=""><input id="fc-${esc(q.id)}-${j}" data-f="fcap" data-i="${j}" value="${esc(f.cap||'')}" placeholder="Légende de l’image" aria-label="Légende de l’image ${j+1}"><button class="ico" data-act="fig-del" data-i="${j}" aria-label="Retirer l’image ${j+1} de la correction">${ic('x')}</button></div>`).join('')}${S.assets?`<label class="up">Ajouter une image à la correction (schéma, figure du cours…)<input type="file" accept="image/*" data-f="fimg" hidden></label>`:''}</div></article>`;
 }
@@ -559,12 +592,16 @@ function check(d){
  if(!d.qs.length)return[-1,'Ajoute au moins une question.'];
  for(let i=0;i<d.qs.length;i++){const q=d.qs[i],n=i+1,ok=q.c.filter(j=>q.ch[j]?.trim());
   if(!q.q.trim())return[i,`Question ${n} : l’énoncé est vide.`];
+  if(q.k==='qroc'){if(!(q.rep||'').trim())return[i,`Question ${n} : écris la réponse attendue.`];continue}
   if(q.ch.filter(c=>c.trim()).length<2)return[i,`Question ${n} : il faut au moins deux propositions.`];
   if(!ok.length)return[i,`Question ${n} : coche au moins une bonne réponse.`];
   if(q.k==='qru'&&ok.length!==1)return[i,`Question ${n} : une QRU a exactement une bonne réponse.`];}
  return null;
 }
-function tidy(q){const ch=[],c=[];q.ch.forEach((t,j)=>{if(t.trim()){if(q.c.includes(j))c.push(ch.length);ch.push(t.trim())}});return{id:q.id,k:q.k,q:q.q.trim(),ch,c,ex:(q.ex||'').trim(),img:q.img||null,...(q.from?{from:q.from}:{}),fig:(q.fig||[]).filter(f=>f.a).map(f=>({a:f.a,cap:(f.cap||'').trim()}))}}
+function tidy(q){if(q.k==='qroc')return{id:q.id,k:'qroc',o:q.o||'co',q:q.q.trim(),ch:[],c:[],rep:(q.rep||'').trim(),ok:(q.ok||[]).map(x=>String(x).trim()).filter(Boolean),ex:(q.ex||'').trim(),img:q.img||null,...(q.from?{from:q.from}:{}),fig:(q.fig||[]).filter(f=>f.a).map(f=>({a:f.a,cap:(f.cap||'').trim()}))};const ch=[],c=[];q.ch.forEach((t,j)=>{if(t.trim()){if(q.c.includes(j))c.push(ch.length);ch.push(t.trim())}});return{id:q.id,k:q.k,...(q.o?{o:q.o}:{}),q:q.q.trim(),ch,c,ex:(q.ex||'').trim(),img:q.img||null,...(q.from?{from:q.from}:{}),fig:(q.fig||[]).filter(f=>f.a).map(f=>({a:f.a,cap:(f.cap||'').trim()}))}}
+function importSerie(){const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{let b;try{b=JSON.parse(await f.files[0].text())}catch{return toast('Ce fichier n’est pas une série lisible.')}
+ try{const qs=(b.qs||[]).map(q=>({id:rid(),k:'qru',o:'',q:'',ch:[],c:[],rep:'',ok:[],ex:'',...q})),d={qs},bad=check(d);if(bad)return toast(bad[1]);
+ const id=rid();if(await write('banks/'+id,r=>r.set({title:String(b.title||'Série de Med Engine').slice(0,120),theme:String(b.theme||'').slice(0,60),by:S.me,at:Date.now(),upd:Date.now(),qs:qs.map(tidy)})))toast(`Série importée : ${mix(qs)}.`)}catch{toast('Ce fichier n’a pas la forme d’une série.')}};f.click()}
 async function saveBank(){
  const d=S.draft,bad=check(d);
  if(bad){toast(bad[1]);if(bad[0]>=0)document.querySelector(`[data-q="${bad[0]}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});return}
@@ -604,7 +641,8 @@ function launchDlg(id){
  const durs=[[0,'Sans chrono'],[20,'20 s'],[30,'30 s'],[45,'45 s'],[60,'1 min'],[90,'1 min 30'],[120,'2 min']];
  const others=S.banks.filter(x=>x.id!==id);
  S.modalOk=()=>{const dur=+$('#l-dur').value,mix=$('#l-mix').checked,more=[...modalEl.querySelectorAll('[data-more]:checked')].map(x=>x.dataset.more);try{localStorage.setItem('qds-launch',JSON.stringify({dur,mix}))}catch{}closeModal();startSession([id,...more],dur,mix)};
- modal(`<h3>Lancer « ${esc(b.title)} »</h3><p class="mute">${pl2((b.qs||[]).length,'question')}. Une salle d’attente s’ouvre : tu lances la première question quand tout le monde est là.</p>${others.length?`<fieldset style="border:0;padding:0;margin:0;display:grid;gap:2px"><legend style="font-weight:700;font-size:15px;margin-bottom:4px">Enchaîner avec d’autres séries (questions alternées)</legend>${others.map((x,k)=>`<label class="inline"><input type="checkbox" id="l-b-${k}" data-more="${esc(x.id)}"> ${esc(x.title||'Sans titre')} <em>· ${pl2((x.qs||[]).length,'question')}</em></label>`).join('')}</fieldset>`:''}<label>Chrono par question<select id="l-dur">${durs.map(([v,t])=>`<option value="${v}"${v===pref.dur?' selected':''}>${t}</option>`).join('')}</select></label><label class="inline"><input type="checkbox" id="l-mix"${pref.mix?' checked':''}> Mélanger l’ordre des questions</label>${L&&L.phase!=='end'?`<p class="warn">Une séance est déjà en cours (« ${esc(L.title)} »). La lancer l’arrêtera sans enregistrer ses résultats.</p>`:''}<div class="btns"><button class="btn" data-act="m-ok">Ouvrir la salle d’attente</button><button class="btn ghost" data-act="m-close">Annuler</button></div>`);
+ modal(`<h3>Lancer « ${esc(b.title)} »</h3><p class="mute">${pl2((b.qs||[]).length,'question')}. Une salle d’attente s’ouvre : tu lances la première question quand tout le monde est là.</p><div id="l-recap"></div>${others.length?`<fieldset style="border:0;padding:0;margin:0;display:grid;gap:2px"><legend style="font-weight:700;font-size:15px;margin-bottom:4px">Enchaîner avec d’autres séries (questions alternées)</legend>${others.map((x,k)=>`<label class="inline"><input type="checkbox" id="l-b-${k}" data-more="${esc(x.id)}"> ${esc(x.title||'Sans titre')} <em>· ${pl2((x.qs||[]).length,'question')}</em></label>`).join('')}</fieldset>`:''}<label>Chrono par question<select id="l-dur">${durs.map(([v,t])=>`<option value="${v}"${v===pref.dur?' selected':''}>${t}</option>`).join('')}</select></label><label class="inline"><input type="checkbox" id="l-mix"${pref.mix?' checked':''}> Mélanger l’ordre des questions</label>${L&&L.phase!=='end'?`<p class="warn">Une séance est déjà en cours (« ${esc(L.title)} »). La lancer l’arrêtera sans enregistrer ses résultats.</p>`:''}<div class="btns"><button class="btn" data-act="m-ok">Ouvrir la salle d’attente</button><button class="btn ghost" data-act="m-close">Annuler</button></div>`);
+ const up=()=>{const ids=[id,...[...modalEl.querySelectorAll('[data-more]:checked')].map(x=>x.dataset.more)];$('#l-recap').innerHTML=recap(ids.flatMap(i=>S.banks.find(x=>x.id===i)?.qs||[]),+$('#l-dur').value)};up();modalEl.querySelector('.dlg').addEventListener('change',up);
 }
 function importDlg(){
  S.modalOk=()=>{const qs=parse($('#imp').value);if(!qs.length){$('#imp-err').textContent='Aucune question reconnue. Vérifie le format : « Q: », puis A) B) C)…, avec * après les bonnes réponses.';return}
@@ -650,7 +688,7 @@ document.addEventListener('click',e=>{
    if(!c.length)return toast('Personne d’autre n’a encore rejoint la séance.');
    modal(`<h3>Donner la main à…</h3><p class="mute sm">La personne choisie lance les questions et la correction à ta place. Tu continues de répondre si tu jouais déjà.</p><div class="btns" style="display:grid;gap:8px">${c.map(a=>`<button class="btn ghost" data-act="give-to" data-u="${esc(a.u)}" style="justify-content:flex-start">${av(a.u)} ${esc(nm(a.u))}</button>`).join('')}</div><div class="btns"><button class="btn ghost" data-act="m-close">Annuler</button></div>`)},
   'give-to':()=>{const u=b.dataset.u;if(!u||!isHost())return;closeModal();upd({host:u})},
-  pick:()=>pick(j),send:submit,
+  pick:()=>pick(j),send:()=>submit(),feel:()=>feel(j),self:selfOk,'import-me':importSerie,
   'del-hist':()=>ask('Supprimer cette séance ?','Ses points seront retirés du classement.','Supprimer',()=>write('history/'+b.dataset.id,r=>r.delete())),
   'add-q':()=>{d.qs.push(blankQ());dirty();renderEdit();const t=main.querySelector(`[data-q="${d.qs.length-1}"] textarea`);t?.scrollIntoView({block:'center'});t?.focus()},
   'del-q':()=>{const [x]=d.qs.splice(qi,1);dirty();renderEdit();toast('Question supprimée',()=>{d.qs.splice(qi,0,x);renderEdit()})},
@@ -669,20 +707,21 @@ document.addEventListener('click',e=>{
  A[a]?.();
 });
 main.addEventListener('input',e=>{
+ if(e.target.id==='qr-in'){S.loc.txt=e.target.value;S.loc.dirty=true;return render()}
  if(S.view!=='edit'||!S.draft)return;const t=e.target,f=t.dataset.f,d=S.draft;if(!f)return;
  if(f==='title'||f==='theme'){d[f]=t.value;return dirty()}
  const q=d.qs[+(t.closest('[data-q]')?.dataset.q??-1)];if(!q)return;
- if(f==='q'||f==='ex')q[f]=t.value;else if(f==='ch')q.ch[+t.dataset.i]=t.value;else if(f==='fcap'&&q.fig?.[+t.dataset.i])q.fig[+t.dataset.i].cap=t.value;else return;
+ if(f==='q'||f==='ex'||f==='rep')q[f]=t.value;else if(f==='ok')q.ok=t.value.split('\n');else if(f==='ch')q.ch[+t.dataset.i]=t.value;else if(f==='fcap'&&q.fig?.[+t.dataset.i])q.fig[+t.dataset.i].cap=t.value;else return;
  dirty();
 });
 main.addEventListener('change',e=>{
  if(S.view!=='edit'||!S.draft)return;const t=e.target,f=t.dataset.f,card=t.closest('[data-q]'),q=S.draft.qs[+(card?.dataset.q??-1)];if(!q)return;
- if(f==='k'){q.k=t.value;if(q.k==='qru'&&q.c.length>1){q.c=[q.c[0]];renderEdit()}dirty()}
+ if(f==='k'){q.k=t.value;if(q.k==='qroc')q.o='co';else{if(q.o==='co')q.o='';while(q.ch.length<5)q.ch.push('');if(q.k==='qru'&&q.c.length>1)q.c=[q.c[0]]}dirty();renderEdit()}
  else if(f==='c'){const j=+t.dataset.i;if(t.checked){if(q.k==='qru'){q.c=[j];card.querySelectorAll('[data-f=c]').forEach(x=>{if(x!==t)x.checked=false})}else q.c=[...new Set([...q.c,j])].sort((a,b)=>a-b)}else q.c=q.c.filter(x=>x!==j);dirty()}
  else if(f==='img'||f==='fimg'){const file=t.files?.[0];if(!file||!S.assets)return;toast('Envoi de l’image…');
   S.assets.upload(file).then(r=>{if(f==='img')q.img=r.id;else(q.fig=q.fig||[]).push({a:r.id,cap:''});dirty();renderEdit();toast('Image ajoutée')},err=>toast(err?.code==='unsupported_type'?String(err.message||'Type de fichier refusé.'):'Envoi impossible.'))}
 });
-addEventListener('keydown',e=>{if(e.key==='Escape'&&modalEl.firstChild)closeModal();if(e.key==='Enter'&&(e.target.id==='nm-in'||e.target.id==='chef-in')){e.preventDefault();S.modalOk?.()}});
+addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='qr-in'){e.preventDefault();e.target.blur();submit()}if(e.key==='Escape'&&modalEl.firstChild)closeModal();if(e.key==='Enter'&&(e.target.id==='nm-in'||e.target.id==='chef-in')){e.preventDefault();S.modalOk?.()}});
 
 /* ---------- data ---------- */
 function refresh(){if(S.view!=='edit')render()}
@@ -691,7 +730,8 @@ function onLive(){
  if(!L&&S.view==='live')S.view='home';
  if(L&&S.hostSeen&&S.hostSeen.sid===L.sid&&S.hostSeen.u!==L.host&&L.phase!=='end')toast(L.host===S.me?'Tu animes maintenant la séance.':`${nm(L.host)} anime maintenant la séance.`);
  S.hostSeen=L?{sid:L.sid,u:L.host}:null;
- if(L&&L.phase==='question'){const key=L.sid+':'+L.i;if(S.loc.key!==key){const now=Date.now(),qa=L.qAt||0,base=qa&&now>=qa&&now-qa<(L.dur||600)*1000+5000?qa:now,prev=myAns()?.a?.[L.i];S.loc={key,base,picks:prev?[...prev.p]:[],dirty:false,locked:false}}}
+ if(L&&L.phase==='question'){const key=L.sid+':'+L.i;if(S.loc.key!==key){const now=Date.now(),qa=L.qAt||0,base=qa&&now>=qa&&now-qa<(L.dur||600)*1000+5000?qa:now,prev=myAns()?.a?.[L.i];S.loc={key,base,picks:prev?[...(prev.p||[])]:[],txt:prev?.x||'',dirty:false,locked:false}}}
+ if(L&&L.phase==='reveal'&&S.loc.dirty&&S.loc.key===L.sid+':'+L.i)submit(true);
  refresh();
 }
 function subscribe(){
